@@ -32,7 +32,13 @@
       </div>
 
       <div class="space-y-2 border-t border-line px-5 py-4">
-        <a :href="mailto" class="mt-btn mt-btn-primary block w-full text-center no-underline">Open in my email app</a>
+        <p v-if="handedOff" class="text-sm text-primary" role="status">
+          Your email app should have opened. Press Send there, then close this box.
+        </p>
+        <a :href="mailto" class="mt-btn mt-btn-primary block w-full text-center no-underline" @click="handedOff = true">
+          {{ handedOff ? 'Open email app again' : 'Open in my email app' }}
+        </a>
+        <button v-if="handedOff" type="button" class="mt-btn mt-btn-ghost w-full" @click="done">Close</button>
         <div class="flex items-center gap-2 text-xs text-ink-muted">
           <span class="min-w-0 flex-1">
             No email app? Send it to <span class="font-mono text-ink">{{ TO }}</span>
@@ -51,12 +57,16 @@ import { computed, ref, watch } from 'vue';
 import { useStore } from '../../store.ts';
 
 const props = defineProps<{ open: boolean }>();
-defineEmits<{ close: [] }>();
 
 const TO = 'rfplanner@loraaprs.io';
 const store = useStore();
 const message = ref('');
 const copied = ref(false);
+const handedOff = ref(false);
+const emit = defineEmits<{ close: [] }>();
+const done = () => {
+  emit('close');
+};
 
 // Everything except the pin location.
 const details = () => {
@@ -94,7 +104,12 @@ const copy = async () => {
 watch(
   () => props.open,
   (o) => {
-    if (o) copied.value = false;
+    // Fresh, blank report every time the box opens.
+    if (o) {
+      copied.value = false;
+      handedOff.value = false;
+      message.value = '';
+    }
   }
 );
 </script>
