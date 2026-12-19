@@ -88,7 +88,7 @@ function coverageFeatureCollection(site: Site) {
   // Foreign top-level members (RFC 7946 §6.1) — renderers ignore them, but an
   // importing app (e.g. the Meshtastic mobile apps) can name/associate the
   // overlay from the source site instead of a filename or "Layer N".
-  return { ...fc, properties: { generator: 'meshtastic-site-planner', name: site.params.transmitter.name } };
+  return { ...fc, properties: { generator: 'loraaprs-rfplanner', name: site.params.transmitter.name } };
 }
 
 export function exportGeoJSON(site: Site): void {

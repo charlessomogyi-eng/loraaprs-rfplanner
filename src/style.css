@@ -1,70 +1,70 @@
 @import 'tailwindcss';
 
-/* Meshtastic Site Planner theme.
+/* LoRa APRS RF Planner theme (loraaprs.io dark/amber look).
  *
- * Implements the Meshtastic Client Design Standards v1.4 (dark scheme):
- * the --mt-* custom properties below are the documented dark-mode Material
- * role mapping built from the brand palette (Neutral #2C2D3C scale,
- * Green #67EA94 scale) and remain the single source of truth. They are
- * surfaced to Tailwind utilities via the @theme block. */
+ * Modified from the Meshtastic Site Planner theme: the --mt-* role names are
+ * kept so every component keeps working, but the values now follow the
+ * loraaprs.io palette (bg #131211, card #2a2827, amber #e08c1a,
+ * amber-dim #3f2d12, green #4fb06d, text #f1e8d8, muted #a8a29a). */
 :root {
-  --mt-primary: #67ea94; /* Green 500 */
-  --mt-on-primary: #0f1017; /* Neutral 950 */
-  --mt-primary-container: #2d8f52; /* Green 700 */
-  --mt-on-primary-container: #b5f5ce; /* Green 300 */
-  --mt-secondary: #b8bac8; /* Neutral 300 */
-  --mt-secondary-container: #3d3e50; /* Neutral 700 */
-  --mt-on-secondary-container: #d5d6e0; /* Neutral 200 */
-  --mt-tertiary: #b0bff0; /* Blue 300 */
-  --mt-error: #ffb4ab; /* Error 300 */
-  --mt-error-container: #93000a; /* Error 700 */
-  --mt-on-error-container: #ffdad6; /* Error 200 */
-  --mt-background: #1a1b26; /* Neutral 900 */
-  --mt-on-background: #ecedf3; /* Neutral 100 */
-  --mt-surface: #1a1b26;
-  --mt-on-surface: #ecedf3;
-  --mt-on-surface-variant: #bdbfcf; /* Neutral Variant 300 */
-  --mt-outline: #767892; /* Neutral Variant 500 */
-  --mt-outline-variant: #444660; /* Neutral Variant 700 */
-  --mt-surface-container-lowest: #0f1017;
-  --mt-surface-container-low: #1a1b26;
-  --mt-surface-container: #242533;
-  --mt-surface-container-high: #2c2d3c; /* Neutral 800 (brand primary) */
-  --mt-surface-container-highest: #3d3e50;
+  --mt-primary: #e08c1a; /* amber */
+  --mt-on-primary: #1a1208;
+  --mt-primary-container: #3f2d12; /* amber-dim */
+  --mt-on-primary-container: #f2a540;
+  --mt-secondary: #a8a29a;
+  --mt-secondary-container: #3a3735;
+  --mt-on-secondary-container: #f1e8d8;
+  --mt-tertiary: #f2c27a;
+  --mt-error: #ffb4ab;
+  --mt-error-container: #93000a;
+  --mt-on-error-container: #ffdad6;
+  --mt-background: #131211;
+  --mt-on-background: #f1e8d8;
+  --mt-surface: #131211;
+  --mt-on-surface: #f1e8d8;
+  --mt-on-surface-variant: #a8a29a;
+  --mt-outline: #6b6560;
+  --mt-outline-variant: #3a3735;
+  --mt-surface-container-lowest: #0d0c0b;
+  --mt-surface-container-low: #131211;
+  --mt-surface-container: #1c1a19;
+  --mt-surface-container-high: #2a2827; /* card */
+  --mt-surface-container-highest: #3a3735;
+  --mt-good: #4fb06d;
 }
 
 /* Expose the brand tokens as Tailwind theme colors so utilities like
  * `bg-surface-2`, `text-ink-muted`, `border-line`, `text-primary` work and
  * support opacity modifiers (Tailwind v4 mixes via color-mix). */
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
-  --color-sunken: var(--mt-surface-container-lowest); /* #0f1017 */
-  --color-canvas: var(--mt-background); /* #1a1b26 */
-  --color-surface: var(--mt-surface-container); /* #242533 */
-  --color-surface-2: var(--mt-surface-container-high); /* #2c2d3c */
-  --color-surface-3: var(--mt-surface-container-highest); /* #3d3e50 */
+  --color-sunken: var(--mt-surface-container-lowest); 
+  --color-canvas: var(--mt-background); 
+  --color-surface: var(--mt-surface-container); 
+  --color-surface-2: var(--mt-surface-container-high); 
+  --color-surface-3: var(--mt-surface-container-highest); 
 
-  --color-ink: var(--mt-on-surface); /* #ecedf3 */
-  --color-ink-muted: var(--mt-on-surface-variant); /* #bdbfcf */
+  --color-ink: var(--mt-on-surface); 
+  --color-ink-muted: var(--mt-on-surface-variant); 
 
-  --color-line: var(--mt-outline-variant); /* #444660 */
-  --color-line-strong: var(--mt-outline); /* #767892 */
+  --color-line: var(--mt-outline-variant); 
+  --color-line-strong: var(--mt-outline); 
 
-  --color-primary: var(--mt-primary); /* #67ea94 */
-  --color-on-primary: var(--mt-on-primary); /* #0f1017 */
-  --color-primary-hi: #8ff0b2; /* Green 400 */
-  --color-primary-lo: #3fb86d; /* Green 600 */
+  --color-primary: var(--mt-primary); 
+  --color-on-primary: var(--mt-on-primary); 
+  --color-primary-hi: #f2a540;
+  --color-primary-lo: #b86f10;
 
-  --color-tonal: var(--mt-secondary-container); /* #3d3e50 */
-  --color-on-tonal: var(--mt-on-secondary-container); /* #d5d6e0 */
+  --color-tonal: var(--mt-secondary-container); 
+  --color-on-tonal: var(--mt-on-secondary-container); 
 
-  --color-info: var(--mt-tertiary); /* #b0bff0 */
+  --color-info: var(--mt-tertiary); 
 
-  --color-danger: var(--mt-error); /* #ffb4ab */
-  --color-danger-bg: var(--mt-error-container); /* #93000a */
-  --color-on-danger-bg: var(--mt-on-error-container); /* #ffdad6 */
+  --color-danger: var(--mt-error); 
+  --color-danger-bg: var(--mt-error-container); 
+  --color-on-danger-bg: var(--mt-on-error-container); 
 }
 
 html,
@@ -235,7 +235,7 @@ body {
 .mt-search-input:focus {
   outline: none;
   border-color: var(--mt-primary);
-  box-shadow: 0 0 0 0.2rem rgba(103, 234, 148, 0.25);
+  box-shadow: 0 0 0 0.2rem rgba(224, 140, 26, 0.25);
 }
 
 .mt-search-results {
@@ -351,7 +351,7 @@ body {
   margin-left: -7px;
   margin-bottom: -4px;
   border-radius: 50%;
-  background: rgba(103, 234, 148, 0.5);
+  background: rgba(224, 140, 26, 0.5);
   animation: mt-pin-pulse 1.8s ease-out infinite;
 }
 
@@ -515,7 +515,7 @@ body {
 
 .mt-basemap-list .mt-basemap-item.active {
   color: var(--mt-primary);
-  background: rgba(103, 234, 148, 0.14);
+  background: rgba(224, 140, 26, 0.14);
 }
 
 /* ---------- Map: popups ---------- */
@@ -587,7 +587,7 @@ body {
 }
 
 .mt-verdict-good {
-  background: rgba(103, 234, 148, 0.14);
+  background: rgba(224, 140, 26, 0.14);
   color: var(--mt-primary);
 }
 
@@ -650,4 +650,14 @@ body {
   font-size: 0.75rem;
   color: var(--mt-on-surface-variant);
   margin-top: 0.25rem;
+}
+
+/* loraaprs.io brand dot (header). */
+.mt-brand-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--mt-primary);
+  box-shadow: 0 0 0 4px var(--mt-primary-container);
 }

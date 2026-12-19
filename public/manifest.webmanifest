@@ -1,13 +1,13 @@
 {
-  "name": "Meshtastic Site Planner",
-  "short_name": "Site Planner",
-  "description": "Predict Meshtastic radio coverage with the ITM/Longley-Rice model, entirely in your browser.",
+  "name": "LoRa APRS RF Planner",
+  "short_name": "RF Planner",
+  "description": "Plan LoRa APRS coverage at 433.775 MHz over real terrain, entirely in your browser.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0f1017",
-  "theme_color": "#1a1b26",
+  "background_color": "#131211",
+  "theme_color": "#131211",
   "icons": [
     { "src": "pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

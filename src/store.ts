@@ -13,6 +13,7 @@ import { coverageContours } from './map/contours.ts';
 import { canShareFiles, exportGeoJSON, exportKml, exportPngWorldFile, postCoverageToBridge, shareGeoJSON } from './map/export.ts';
 import type { WasmCoverageEngine } from './engine/WasmCoverageEngine.ts';
 import type { CoverageProgress } from './engine/CoverageEngine.ts';
+import { LORA_APRS_FREQ_MHZ, LORA_APRS_SENSITIVITY_DBM } from './presets.ts';
 import { toEngineParams, type CoverageRequest, METERS_PER_FOOT, MAX_RADIUS_METERS } from './engine/params.ts';
 import { analyzeLink, type LinkAnalysis } from './engine/link.ts';
 import { loadParams, mergeParams, saveParams } from './persist.ts';
@@ -134,6 +135,9 @@ function buildSitePopup(site: Site): HTMLElement {
   return el;
 }
 
+/** SPLAT!'s ERP-to-EIRP offset (a half-wave dipole's gain over isotropic). */
+const DIPOLE_GAIN_DBI = 2.14;
+
 /** The legacy /predict payload shape, now consumed locally. */
 function buildCoverageRequest(p: SplatParams): CoverageRequest {
   return {
@@ -141,7 +145,13 @@ function buildCoverageRequest(p: SplatParams): CoverageRequest {
     lon: p.transmitter.tx_lon,
     tx_height: p.transmitter.tx_height,
     tx_power: 10 * Math.log10(p.transmitter.tx_power) + 30, // W -> dBm
-    tx_gain: p.transmitter.tx_gain,
+    // LoRa APRS change: SPLAT! treats this value as ERP (dipole-referenced)
+    // and adds 2.14 dB internally to get EIRP, but the UI gain is in dBi, so
+    // subtract 2.14 here. Upstream also left the tracker's antenna gain out of
+    // area coverage (only the link tool used it); the path loss is
+    // reciprocal, so adding it here gives received power at the tracker's
+    // antenna. The engine itself is unchanged.
+    tx_gain: p.transmitter.tx_gain + p.receiver.rx_gain - DIPOLE_GAIN_DBI,
     system_loss: p.receiver.rx_loss,
     frequency_mhz: p.transmitter.tx_freq,
     rx_height: p.receiver.rx_height,
@@ -166,12 +176,12 @@ function defaultParams(): SplatParams {
       name: randanimalSync(),
       tx_lat: 51.102167,
       tx_lon: -114.098667,
-      tx_power: 0.1,
-      tx_freq: 907.0,
-      tx_height: 2.0,
-      tx_gain: 2.0,
+      tx_power: 0.1, // T3 V1.6.1, 20 dBm
+      tx_freq: LORA_APRS_FREQ_MHZ,
+      tx_height: 8.0, // house roof
+      tx_gain: 7.0,
     },
-    receiver: { rx_sensitivity: -130.0, rx_height: 1.0, rx_gain: 2.0, rx_loss: 2.0 },
+    receiver: { rx_sensitivity: LORA_APRS_SENSITIVITY_DBM, rx_height: 1.5, rx_gain: 3.0, rx_loss: 1.5 },
     environment: {
       radio_climate: 'continental_temperate',
       polarization: 'vertical',
@@ -186,7 +196,7 @@ function defaultParams(): SplatParams {
       simulation_extent: 30.0,
       high_resolution: false,
     },
-    display: { color_scale: 'plasma', min_dbm: -130.0, max_dbm: -80.0, overlay_transparency: 50 },
+    display: { color_scale: 'plasma', min_dbm: LORA_APRS_SENSITIVITY_DBM, max_dbm: LORA_APRS_SENSITIVITY_DBM + 40, overlay_transparency: 50 },
   };
 }
 
@@ -377,7 +387,7 @@ const useStore = defineStore('store', {
           rxHeightM: this.splatParams.receiver.rx_height,
           frequencyMhz: this.splatParams.transmitter.tx_freq,
           dbm: link.dbm,
-          rxGainDbi: this.splatParams.receiver.rx_gain,
+          rxGainDbi: 0, // already folded into the engine power (buildCoverageRequest)
           rxSensitivityDbm: this.splatParams.receiver.rx_sensitivity,
         });
         this.linkState = 'done';
@@ -771,21 +781,28 @@ const useStore = defineStore('store', {
         new BasemapControl(Object.keys(BASEMAPS), DEFAULT_BASEMAP, (name) => {
           // Swap the basemap raster source/layers in place (keeps overlays,
           // markers, and the GL context intact).
-          if (map) applyBasemap(map, name);
+          if (map) void applyBasemap(map, name);
         }),
         'bottom-left'
       );
-      // Compact (collapsed to an "i" that expands on click) so the required
-      // per-basemap credits — e.g. Stamen Terrain needs four — don't crowd the
-      // map. Bottom-left keeps it in the map's always-visible area, clear of
-      // the right sidebar. Credits are already per-selected-basemap.
-      map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+      // Compact (collapsed to an "i" that expands on click), bottom-left so the
+      // right-hand drawer never covers it. Basemap credits come from the tile
+      // source; the terrain and license credits are added here.
+      map.addControl(
+        new maplibregl.AttributionControl({
+          compact: true,
+          customAttribution:
+            'Terrain: SRTM courtesy of the U.S. Geological Survey, via AWS Open Data · ' +
+            '<a href="https://github.com/charlessomogyi-eng/loraaprs-rfplanner">Source (GPL-3.0)</a>',
+        }),
+        'bottom-left'
+      );
 
       // Apply the default basemap and (re-)add overlays once the empty
       // style is ready.
       map.on('load', () => {
         if (!map) return;
-        applyBasemap(map, DEFAULT_BASEMAP);
+        void applyBasemap(map, DEFAULT_BASEMAP);
         this.syncOverlays();
         // App hand-off (#cfg/?run=1): compute coverage once the map is ready, so
         // the resulting overlay and site marker have somewhere to attach.
@@ -809,11 +826,18 @@ const useStore = defineStore('store', {
         const strongest = hits.reduce((a, b) =>
           ((b.properties?.dbm ?? -999) > (a.properties?.dbm ?? -999) ? b : a)
         );
+        // LoRa APRS change: also show the margin above that site's sensitivity.
+        const site = this.localSites.find((s) => `coverage-${s.id}` === strongest.layer.id);
+        const dbm = Number(strongest.properties?.dbm);
+        const marginRow =
+          site && Number.isFinite(dbm)
+            ? `<div class="mt-popup-row"><span>Margin</span><span>≥ ${Math.round(dbm - Number(site.params.receiver.rx_sensitivity))} dB</span></div>`
+            : '';
         new maplibregl.Popup({ closeButton: false })
           .setLngLat(e.lngLat)
           .setHTML(
             `<div class="mt-popup"><div class="mt-popup-row"><span>Signal</span>` +
-            `<span>${strongest.properties?.label ?? ''}</span></div></div>`
+            `<span>${strongest.properties?.label ?? ''}</span></div>${marginRow}</div>`
           )
           .addTo(map);
       });

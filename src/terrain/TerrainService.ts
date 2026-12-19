@@ -48,7 +48,7 @@ export class TerrainService implements TerrainProvider {
   private readonly waiters: (() => void)[] = [];
 
   constructor(opts: TerrainServiceOptions = {}) {
-    this.cacheName = opts.cacheName ?? 'meshtastic-terrain-v1';
+    this.cacheName = opts.cacheName ?? 'loraaprs-terrain-v1';
     this.fetchFn = opts.fetchFn ?? fetch.bind(globalThis);
     this.maxConcurrent =
       opts.concurrency ??

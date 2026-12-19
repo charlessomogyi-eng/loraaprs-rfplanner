@@ -107,7 +107,7 @@ const fmt = (n: number, d: number) => (Number.isFinite(n) ? n.toFixed(d) : '–'
 const rayColor = computed(() => {
   const a = store.linkAnalysis;
   if (!a) return '#9aa0aa';
-  if (a.marginDb >= 0 && a.fresnelClear) return '#67ea94';
+  if (a.marginDb >= 0 && a.fresnelClear) return '#4fb06d';
   if (a.marginDb >= 0) return '#f5c518';
   return '#ff5c5c';
 });

@@ -1,0 +1,10 @@
+// Cloudflare Worker for the LoRa APRS RF Planner: static assets only, no code.
+// Cloudflare's GitHub integration builds it with `pnpm build` and deploys
+// ./dist on every push to main. The app lives at /rfplanner/ inside ./dist.
+{
+  "name": "loraaprs-rfplanner",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}

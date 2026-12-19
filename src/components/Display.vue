@@ -22,11 +22,11 @@
 
     <div class="grid grid-cols-2 gap-2">
       <div>
-        <label for="min_dbm" class="mt-label">Minimum dBm</label>
+        <label for="min_dbm" class="mt-label">Color scale bottom (dBm)</label>
         <input v-model="display.min_dbm" type="number" class="mt-input" id="min_dbm" step="0.1" />
       </div>
       <div>
-        <label for="max_dbm" class="mt-label">Maximum dBm</label>
+        <label for="max_dbm" class="mt-label">Color scale top (dBm)</label>
         <input v-model="display.max_dbm" type="number" class="mt-input" id="max_dbm" step="0.1" />
       </div>
       <div>
@@ -38,7 +38,7 @@
           <option value="cool">Cool</option>
           <option value="turbo">Turbo</option>
           <option value="jet">Jet</option>
-          <option value="mesh">Mesh</option>
+          <option value="mesh">Green</option>
         </select>
       </div>
       <div>
@@ -47,7 +47,7 @@
       </div>
     </div>
 
-    <p class="mt-hint mt-3 mb-1">Changes apply instantly to existing coverage.</p>
+    <p class="mt-hint mt-3 mb-1">Changes apply instantly to existing coverage. Areas below the sensitivity are never drawn. Set the bottom to the sensitivity so the legend reads 0 dB margin at the edge.</p>
     <div class="mt-1">
       <img :src="colorbarSrc" alt="Color scale preview" class="mt-colorbar" />
       <div class="mt-1 flex justify-between">

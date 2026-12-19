@@ -2,9 +2,9 @@
   <div>
     <!-- App header -->
     <nav class="fixed inset-x-0 top-0 z-[1100] flex h-[57px] items-center justify-between border-b border-line bg-sunken px-4">
-      <a href="#" class="flex items-center gap-2.5 font-semibold tracking-[0.01em] text-ink no-underline">
-        <img src="/logo.svg" alt="Meshtastic logo" width="34" height="18" class="inline-block" />
-        <span>Meshtastic <span class="font-normal text-ink-muted">Site Planner</span></span>
+      <a href="https://loraaprs.io/" class="flex items-center gap-2.5 font-bold tracking-[0.01em] text-ink no-underline" title="Back to loraaprs.io">
+        <span class="mt-brand-dot" aria-hidden="true"></span>
+        <span>LoRa APRS <span class="font-mono text-xs font-medium text-ink-muted">RF Planner</span></span>
       </a>
       <div class="flex items-center gap-2">
         <button
@@ -47,7 +47,7 @@
         <svg viewBox="0 0 24 24" class="mt-0.5 size-5 shrink-0 text-primary" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
         <div class="text-sm">
           <p class="font-semibold text-ink">Plan your first site</p>
-          <p class="mt-0.5 text-ink-muted">Drag the green pin (or use “Place on map”) to set your transmitter, pick a device or tune the radio, then press <span class="text-ink">Run Simulation</span>.</p>
+          <p class="mt-0.5 text-ink-muted">Drag the amber pin (or use “Place on map”) to your iGate or digipeater spot, pick a LoRa APRS preset, then press <span class="text-ink">Run Simulation</span>.</p>
         </div>
         <button type="button" class="shrink-0 text-ink-muted hover:text-ink" aria-label="Dismiss hint" @click="dismissOnboarding">
           <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
@@ -58,9 +58,13 @@
     <!-- Dim + dismiss on small screens only (desktop keeps the map usable). -->
     <div v-if="panelOpen" class="fixed inset-0 top-[57px] z-[999] bg-black/40 lg:hidden" @click="panelOpen = false"></div>
 
-    <AppDrawer v-model="panelOpen" title="Site Parameters">
-      <Section title="Site / Transmitter" :default-open="true"><Transmitter /></Section>
-      <Section title="Receiver"><Receiver /></Section>
+    <AppDrawer v-model="panelOpen" title="Plan a site">
+      <div class="mb-3 rounded-lg border-l-4 border-primary bg-surface-2 px-3 py-2 text-[0.8125rem] leading-snug">
+        <p class="font-semibold text-ink">A model, not a guarantee.</p>
+        <p class="mt-0.5 text-ink-muted">This predicts coverage from terrain only. Trees, buildings and local noise are not modeled, so real coverage is usually smaller. Drive it with the <a href="https://loraaprs.io/wardriver/" class="text-primary">Wardriver</a> to see what actually gets heard.</p>
+      </div>
+      <Section title="Site (iGate or digipeater)" :default-open="true"><Transmitter /></Section>
+      <Section title="Tracker and radio" :default-open="true"><Receiver /></Section>
       <Section title="Environment"><Environment /></Section>
       <Section title="Simulation Options"><Simulation /></Section>
       <Section title="Display" :default-open="true"><Display /></Section>
@@ -152,6 +156,12 @@
             Cancel
           </button>
         </div>
+        <p class="mt-2 text-[0.6875rem] leading-snug text-ink-muted">
+          Based on the <a href="https://github.com/meshtastic/meshtastic-site-planner" class="underline">Meshtastic Site Planner</a>, modified for LoRa APRS.
+          Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" class="underline">GPL-3.0</a>:
+          <a href="https://github.com/charlessomogyi-eng/loraaprs-rfplanner" class="underline">source code</a>.
+          Propagation by SPLAT! (KD2BD). Terrain: SRTM, courtesy of the U.S. Geological Survey, via AWS Open Data.
+        </p>
       </template>
     </AppDrawer>
 

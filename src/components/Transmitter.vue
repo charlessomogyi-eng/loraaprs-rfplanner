@@ -1,6 +1,6 @@
 <template>
   <div>
-    <p class="mt-hint mb-3">The radio whose coverage is simulated.</p>
+    <p class="mt-hint mb-3">The fixed station you are planning. The map shows where a tracker could work with it.</p>
     <div class="grid grid-cols-2 gap-2">
       <div class="col-span-2">
         <label for="name" class="mt-label">Site name</label>
@@ -8,35 +8,43 @@
       </div>
       <div>
         <label for="tx_lat" class="mt-label">Latitude (degrees)</label>
-        <input v-model="transmitter.tx_lat" type="number" class="mt-input" id="tx_lat" min="-90" max="90" step="0.000001" title="Transmitter latitude in degrees (-90 to 90)." />
+        <input v-model="transmitter.tx_lat" type="number" class="mt-input" id="tx_lat" min="-90" max="90" step="0.000001" title="Site latitude in degrees (-90 to 90)." />
       </div>
       <div>
         <label for="tx_lon" class="mt-label">Longitude (degrees)</label>
-        <input v-model="transmitter.tx_lon" type="number" class="mt-input" id="tx_lon" min="-180" max="180" step="0.000001" title="Transmitter longitude in degrees (-180 to 180)." />
+        <input v-model="transmitter.tx_lon" type="number" class="mt-input" id="tx_lon" min="-180" max="180" step="0.000001" title="Site longitude in degrees (-180 to 180)." />
       </div>
       <div class="col-span-2">
-        <label for="device" class="mt-label">Device (optional)</label>
-        <select v-model="selectedDevice" @change="applyDevice" class="mt-select" id="device" title="Prefill power and stock-antenna gain from a common Meshtastic device.">
+        <label for="preset" class="mt-label">LoRa APRS preset</label>
+        <select v-model="selectedPreset" @change="applyPreset" class="mt-select" id="preset" title="Fill heights, antenna gains and feedline loss for a typical setup.">
           <option value="">Custom / manual</option>
-          <option v-for="(d, i) in DEVICE_PROFILES" :key="i" :value="i">{{ d.label }}</option>
+          <option v-for="(p, i) in ROLE_PRESETS" :key="i" :value="i">{{ p.label }}</option>
         </select>
-        <p class="mt-hint mt-1">Fills typical power &amp; stock-antenna gain. Tune for your antenna and region.</p>
+        <p class="mt-hint mt-1">Fills heights, antennas and feedline loss, and resets 433.775 MHz and -137 dBm. It does not move the pin.</p>
+      </div>
+      <div class="col-span-2">
+        <label for="board" class="mt-label">Transmitting board</label>
+        <select v-model="selectedBoard" @change="applyBoard" class="mt-select" id="board" title="Fill the transmit power from a common LoRa APRS board.">
+          <option value="">Custom / manual</option>
+          <option v-for="(d, i) in BOARDS" :key="i" :value="i">{{ d.label }}</option>
+        </select>
+        <p class="mt-hint mt-1">Path loss is the same in both directions, so use the power of the radio that transmits. For an iGate (receive only), that is the tracker. For a digipeater, the weaker radio sets the limit.</p>
       </div>
       <div>
-        <label for="tx_power" class="mt-label">Power (W)</label>
-        <input v-model="transmitter.tx_power" type="number" class="mt-input" id="tx_power" min="0" step="0.1" title="Transmitter power in watts (>0)." />
+        <label for="tx_power" class="mt-label">Power (W) <span class="font-normal">= {{ powerDbm }} dBm</span></label>
+        <input v-model="transmitter.tx_power" type="number" class="mt-input" id="tx_power" min="0" step="0.01" title="Transmit power in watts (>0)." />
       </div>
       <div>
         <label for="tx_freq" class="mt-label">Frequency (MHz)</label>
-        <input v-model="transmitter.tx_freq" type="number" class="mt-input" id="tx_freq" min="20" max="20000" step="0.1" title="Transmitter frequency in MHz (20 to 20,000)." />
+        <input v-model="transmitter.tx_freq" type="number" class="mt-input" id="tx_freq" min="20" max="20000" step="0.001" title="Frequency in MHz. LoRa APRS is 433.775." />
       </div>
       <div>
-        <label for="tx_height" class="mt-label">Height AGL (m)</label>
-        <input v-model="transmitter.tx_height" type="number" class="mt-input" id="tx_height" min="1.0" step="0.1" title="Transmitter height above ground in meters (>= 1.0)." />
+        <label for="tx_height" class="mt-label">Antenna height AGL (m)</label>
+        <input v-model="transmitter.tx_height" type="number" class="mt-input" id="tx_height" min="1.0" step="0.1" title="Site antenna height above ground in meters (>= 1.0)." />
       </div>
       <div>
-        <label for="tx_gain" class="mt-label">Antenna Gain (dBi)</label>
-        <input v-model="transmitter.tx_gain" type="number" class="mt-input" id="tx_gain" min="0" step="0.1" />
+        <label for="tx_gain" class="mt-label">Antenna gain (dBi)</label>
+        <input v-model="transmitter.tx_gain" type="number" class="mt-input" id="tx_gain" min="0" step="0.1" title="Site antenna gain in dBi, for example 3 or 7." />
       </div>
     </div>
     <div class="mt-3 flex gap-2">
@@ -70,38 +78,77 @@
       </button>
     </div>
     <p v-if="store.highpointMessage" class="mt-hint mt-1">{{ store.highpointMessage }}</p>
-    <p class="mt-hint mt-2">Tip: drag the green pin to fine-tune, or type coordinates above.</p>
+    <p class="mt-hint mt-2">Tip: drag the amber pin to fine-tune, or type coordinates above.</p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { useStore } from '../store.ts';
-import { onMounted, watch, ref } from 'vue';
-import { DEVICE_PROFILES } from '../deviceProfiles';
+import { onMounted, watch, ref, computed } from 'vue';
+import { BOARDS, ROLE_PRESETS, LORA_APRS_FREQ_MHZ, LORA_APRS_SENSITIVITY_DBM, wattsToDbm } from '../presets';
 const store = useStore();
 const transmitter = store.splatParams.transmitter;
 
 // Find-highpoint (#39) search radius, km.
 const hpRadius = ref(1);
 
-// Optional device quick-fill (#51): selecting a radio prefills power + gain.
-const selectedDevice = ref<number | ''>('');
-function applyDevice() {
-  if (selectedDevice.value === '') return;
-  const d = DEVICE_PROFILES[selectedDevice.value as number];
-  if (!d) return;
-  transmitter.tx_power = d.tx_power;
-  transmitter.tx_gain = d.tx_gain;
+const receiver = store.splatParams.receiver;
+const powerDbm = computed(() => {
+  const w = Number(transmitter.tx_power);
+  return w > 0 ? wattsToDbm(w) : '–';
+});
+
+// Board quick-fill: selecting a board prefills transmit power.
+const boardIndex = BOARDS.findIndex((d) => d.tx_power === Number(transmitter.tx_power));
+const selectedBoard = ref<number | ''>(boardIndex >= 0 ? boardIndex : '');
+function applyBoard() {
+  if (selectedBoard.value === '') return;
+  const d = BOARDS[selectedBoard.value as number];
+  if (d) transmitter.tx_power = d.tx_power;
 }
 
-// If power or gain is hand-edited away from the chosen device, fall back to
-// "Custom" so the dropdown never misrepresents the current values.
+// Role preset: heights, gains and feedline loss for both ends, plus the
+// LoRa APRS frequency and sensitivity.
+const presetIndex = ROLE_PRESETS.findIndex(
+  (p) =>
+    p.tx_height === Number(transmitter.tx_height) &&
+    p.tx_gain === Number(transmitter.tx_gain) &&
+    p.rx_height === Number(receiver.rx_height) &&
+    p.rx_gain === Number(receiver.rx_gain) &&
+    p.rx_loss === Number(receiver.rx_loss)
+);
+const selectedPreset = ref<number | ''>(presetIndex >= 0 ? presetIndex : '');
+function applyPreset() {
+  if (selectedPreset.value === '') return;
+  const p = ROLE_PRESETS[selectedPreset.value as number];
+  if (!p) return;
+  transmitter.tx_height = p.tx_height;
+  transmitter.tx_gain = p.tx_gain;
+  transmitter.tx_freq = LORA_APRS_FREQ_MHZ;
+  receiver.rx_height = p.rx_height;
+  receiver.rx_gain = p.rx_gain;
+  receiver.rx_loss = p.rx_loss;
+  receiver.rx_sensitivity = LORA_APRS_SENSITIVITY_DBM;
+}
+
+// If a value is hand-edited away from the chosen board or preset, fall back
+// to "Custom" so the dropdowns never misrepresent the current values.
 watch(
-  () => [Number(transmitter.tx_power), Number(transmitter.tx_gain)] as const,
-  ([p, g]) => {
-    if (selectedDevice.value === '') return;
-    const d = DEVICE_PROFILES[selectedDevice.value as number];
-    if (d && (p !== d.tx_power || g !== d.tx_gain)) selectedDevice.value = '';
+  () => Number(transmitter.tx_power),
+  (p) => {
+    if (selectedBoard.value === '') return;
+    const d = BOARDS[selectedBoard.value as number];
+    if (d && p !== d.tx_power) selectedBoard.value = '';
+  }
+);
+watch(
+  () => [transmitter.tx_height, transmitter.tx_gain, receiver.rx_height, receiver.rx_gain, receiver.rx_loss].map(Number),
+  ([th, tg, rh, rg, rl]) => {
+    if (selectedPreset.value === '') return;
+    const p = ROLE_PRESETS[selectedPreset.value as number];
+    if (p && (th !== p.tx_height || tg !== p.tx_gain || rh !== p.rx_height || rg !== p.rx_gain || rl !== p.rx_loss)) {
+      selectedPreset.value = '';
+    }
   }
 );
 

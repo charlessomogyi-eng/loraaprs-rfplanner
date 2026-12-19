@@ -1,9 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Optional Stadia Maps API key for the Stamen Terrain basemap in
-   * production (keyless on localhost). See src/map/styles.ts. */
-  readonly VITE_STADIA_API_KEY?: string;
+  // No build-time keys are needed: every map source is keyless.
 }
 
 interface ImportMeta {

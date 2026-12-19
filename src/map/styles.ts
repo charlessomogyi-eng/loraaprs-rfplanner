@@ -1,124 +1,117 @@
-/* MapLibre basemaps: keyless raster sources, defined as plain raster-source
- * specs so they can be swapped IN PLACE rather than via setStyle().
+/* MapLibre basemaps from OpenFreeMap (https://openfreemap.org): free vector
+ * tiles with no API key, no registration and no stated request limits.
+ * Attribution (OpenMapTiles, OpenStreetMap) comes with the tile source and is
+ * shown by MapLibre's attribution control.
  *
- * Every basemap here must render without an API key. CARTO withdrew keyless
- * access to basemaps.cartocdn.com and now paints "API KEY REQUIRED" into the
- * tile itself, so the three CARTO styles this file used to serve (Dark,
- * Streets, Light) returned HTTP 200 and a defaced image — including the
- * default (#77). Esri's Canvas services replace them from a provider the
- * file already depends on for Topographic and Satellite.
+ * LoRa APRS change: the Meshtastic Site Planner used keyless Esri and Stadia
+ * raster URLs here. Esri's terms want an ArcGIS account and Stadia needs a key
+ * in production, so this file now loads OpenFreeMap vector styles instead.
  *
- * Swapping the whole style (map.setStyle) tears down and rebuilds all GL
- * resources; in practice that left raster basemaps failing to re-fetch
- * their tiles after the first switch. Instead we keep one style for the
- * map's whole lifetime and only add/remove the basemap's raster
- * source+layer, which is faster (no flash) and avoids that teardown. */
+ * As upstream did, we keep ONE style for the map's whole lifetime and swap
+ * only the basemap's sources and layers in place (map.setStyle would tear
+ * down the coverage overlays). Every basemap source and layer id gets the
+ * BASEMAP_PREFIX, and its layers are inserted below everything else so the
+ * coverage overlays stay on top. */
 
-import type { RasterSourceSpecification, StyleSpecification } from 'maplibre-gl';
+import type {
+  LayerSpecification,
+  SourceSpecification,
+  StyleSpecification,
+} from 'maplibre-gl';
 
-const ESRI_CANVAS_ATTR =
-  'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS User Community';
-const ESRI_IMG_ATTR =
-  'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics';
-const ESRI_TOPO_ATTR =
-  'Tiles &copy; Esri &mdash; Esri, USGS, NGA, NASA, & the GIS community';
-const STADIA_ATTR =
-  '&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://stamen.com/">Stamen Design</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; OpenStreetMap contributors';
+const OFM_STYLES = 'https://tiles.openfreemap.org/styles/';
+/** All OpenFreeMap styles share these fonts. Set up front so the empty
+ * startup style can already render text. */
+const OFM_GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
 
-// Stadia (Stamen) tiles are keyless on localhost; production needs a free
-// API key (or a domain allowlisted in the Stadia dashboard). Set
-// VITE_STADIA_API_KEY at build time to embed a key.
-const STADIA_KEY = import.meta.env.VITE_STADIA_API_KEY;
-
-function esriTiles(service: string): string[] {
-  return [
-    `https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/{z}/{y}/{x}`,
-  ];
-}
-
-function stadiaTiles(style: string): string[] {
-  const suffix = STADIA_KEY ? `?api_key=${STADIA_KEY}` : '';
-  // Retina @2x tiles (512px) for crispness. NB: MapLibre has no '{r}'
-  // retina token (that's Leaflet) — it would be sent literally and 404.
-  return [`https://tiles.stadiamaps.com/tiles/${style}/{z}/{x}/{y}@2x.png${suffix}`];
-}
-
-/** A basemap is one or more stacked raster sources (e.g. imagery + labels).
- * Each entry's id is suffixed per-basemap so multiple never collide. */
-export interface BasemapLayerSpec {
-  source: RasterSourceSpecification;
-}
-
-export const BASEMAPS: Record<string, BasemapLayerSpec[]> = {
-  // Esri's Canvas services are split base + reference (labels), so each is
-  // stacked the way Satellite already stacks imagery + boundaries below.
-  Dark: [
-    { source: raster(esriTiles('Canvas/World_Dark_Gray_Base'), 256, ESRI_CANVAS_ATTR, 19) },
-    { source: raster(esriTiles('Canvas/World_Dark_Gray_Reference'), 256, 'Labels &copy; Esri', 19) },
-  ],
-  Light: [
-    { source: raster(esriTiles('Canvas/World_Light_Gray_Base'), 256, ESRI_CANVAS_ATTR, 19) },
-    { source: raster(esriTiles('Canvas/World_Light_Gray_Reference'), 256, 'Labels &copy; Esri', 19) },
-  ],
-  // Replaces CARTO Voyager: the labelled street map for finding an address.
-  Streets: [{ source: raster(esriTiles('World_Street_Map'), 256, ESRI_CANVAS_ATTR, 19) }],
-  // Shaded-relief terrain (Stadia Stamen): keyless on localhost, needs a
-  // key/domain allowlist in production. The no-key "Topographic" below is
-  // the always-available terrain fallback.
-  Terrain: [{ source: raster(stadiaTiles('stamen_terrain'), 512, STADIA_ATTR, 18) }],
-  // No-key colored topographic with terrain shading (Esri).
-  Topographic: [{ source: raster(esriTiles('World_Topo_Map'), 256, ESRI_TOPO_ATTR, 19) }],
-  Satellite: [
-    { source: raster(esriTiles('World_Imagery'), 256, ESRI_IMG_ATTR, 19) },
-    { source: raster(esriTiles('Reference/World_Boundaries_and_Places'), 256, 'Labels &copy; Esri', 19) },
-  ],
+/** Basemap name (shown in the switcher) -> OpenFreeMap style URL. */
+export const BASEMAPS: Record<string, string> = {
+  Dark: `${OFM_STYLES}dark`,
+  Light: `${OFM_STYLES}positron`,
+  Streets: `${OFM_STYLES}liberty`,
 };
 
-function raster(
-  tiles: string[],
-  tileSize: number,
-  attribution: string,
-  maxzoom?: number
-): RasterSourceSpecification {
-  return { type: 'raster', tiles, tileSize, attribution, ...(maxzoom ? { maxzoom } : {}) };
-}
-
-/* Topographic, not a canvas style: a site planner is read against terrain,
- * and this is the one basemap that needs no key and shows relief. */
-export const DEFAULT_BASEMAP = 'Topographic';
+/* Dark: matches the site's look, and the coverage colors stand out on it. */
+export const DEFAULT_BASEMAP = 'Dark';
 
 /** Stable id prefix for basemap sources/layers so they can be found+removed. */
 export const BASEMAP_PREFIX = 'basemap-';
 
 /** Minimal style; the actual basemap is applied in-place via applyBasemap. */
 export function emptyStyle(): StyleSpecification {
-  return { version: 8, sources: {}, layers: [] };
+  return { version: 8, glyphs: OFM_GLYPHS, sources: {}, layers: [] };
 }
 
-/**
- * Swap the basemap in place: remove any existing basemap source/layers and
- * add the requested one. Basemap layers are inserted BELOW everything else
- * (beforeId = the lowest non-basemap layer) so coverage overlays stay on top.
- */
-export function applyBasemap(map: import('maplibre-gl').Map, name: string): void {
-  const specs = BASEMAPS[name] ?? BASEMAPS[DEFAULT_BASEMAP];
+/** A style's sources and layers with every id (and layer->source reference)
+ * prefixed, ready to add to the live map. Pure, so it is unit-tested. */
+export function prefixedBasemap(style: StyleSpecification): {
+  sources: Record<string, SourceSpecification>;
+  layers: LayerSpecification[];
+} {
+  const sources: Record<string, SourceSpecification> = {};
+  for (const [id, src] of Object.entries(style.sources ?? {})) {
+    sources[`${BASEMAP_PREFIX}${id}`] = src;
+  }
+  const layers = (style.layers ?? []).map((layer) => {
+    const copy = { ...layer, id: `${BASEMAP_PREFIX}${layer.id}` } as LayerSpecification & { source?: unknown };
+    if (typeof copy.source === 'string') copy.source = `${BASEMAP_PREFIX}${copy.source}`;
+    return copy as LayerSpecification;
+  });
+  return { sources, layers };
+}
 
-  // Remove previous basemap layers + sources.
+const styleCache = new Map<string, Promise<StyleSpecification>>();
+
+function loadStyle(url: string): Promise<StyleSpecification> {
+  let p = styleCache.get(url);
+  if (!p) {
+    p = fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`basemap style HTTP ${r.status}`);
+      return r.json() as Promise<StyleSpecification>;
+    });
+    // Don't cache failures, so a later switch can retry.
+    p.catch(() => styleCache.delete(url));
+    styleCache.set(url, p);
+  }
+  return p;
+}
+
+/** Bumped on every switch so a slow style fetch can't overwrite a newer pick. */
+let generation = 0;
+
+/** Remove every basemap layer and source currently on the map. */
+function removeBasemap(map: import('maplibre-gl').Map): void {
   for (const layer of map.getStyle().layers ?? []) {
     if (layer.id.startsWith(BASEMAP_PREFIX)) map.removeLayer(layer.id);
   }
   for (const sourceId of Object.keys(map.getStyle().sources ?? {})) {
     if (sourceId.startsWith(BASEMAP_PREFIX)) map.removeSource(sourceId);
   }
+}
 
-  // First remaining (non-basemap) layer; new basemap layers go beneath it.
-  const beforeId = (map.getStyle().layers ?? []).find(
-    (l) => !l.id.startsWith(BASEMAP_PREFIX)
-  )?.id;
+/**
+ * Swap the basemap in place: fetch the style (cached), remove any existing
+ * basemap source/layers and add the requested one BELOW everything else
+ * (beforeId = the lowest non-basemap layer) so coverage overlays stay on top.
+ */
+export async function applyBasemap(map: import('maplibre-gl').Map, name: string): Promise<void> {
+  const myGen = ++generation;
+  const url = BASEMAPS[name] ?? BASEMAPS[DEFAULT_BASEMAP];
+  let style: StyleSpecification;
+  try {
+    style = await loadStyle(url);
+  } catch (err) {
+    console.warn('Basemap failed to load:', err);
+    return; // keep whatever basemap is showing
+  }
+  if (myGen !== generation) return; // a newer switch won
 
-  specs.forEach((spec, i) => {
-    const id = `${BASEMAP_PREFIX}${i}`;
-    map.addSource(id, spec.source);
-    map.addLayer({ id, type: 'raster', source: id }, beforeId);
-  });
+  removeBasemap(map);
+  if (typeof style.glyphs === 'string') map.setGlyphs(style.glyphs);
+  if (typeof style.sprite === 'string') map.setSprite(style.sprite);
+
+  const beforeId = (map.getStyle().layers ?? []).find((l) => !l.id.startsWith(BASEMAP_PREFIX))?.id;
+  const { sources, layers } = prefixedBasemap(style);
+  for (const [id, src] of Object.entries(sources)) map.addSource(id, src);
+  for (const layer of layers) map.addLayer(layer, beforeId);
 }
