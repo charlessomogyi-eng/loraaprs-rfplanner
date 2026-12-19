@@ -174,8 +174,9 @@ function defaultParams(): SplatParams {
   return {
     transmitter: {
       name: randanimalSync(),
-      tx_lat: 51.102167,
-      tx_lon: -114.098667,
+      // No default place: the user picks the site (search, locate or tap).
+      tx_lat: 0,
+      tx_lon: 0,
       tx_power: 0.1, // T3 V1.6.1, 20 dBm
       tx_freq: LORA_APRS_FREQ_MHZ,
       tx_height: 8.0, // house roof
@@ -217,6 +218,24 @@ function initialParams(): SplatParams {
   return loadParams(d);
 }
 
+/* Whether the user has picked a real site yet. First-time visitors start on a
+ * world view with no pin; a shared link, or a site picked in an earlier visit,
+ * counts as chosen. */
+const SITE_CHOSEN_KEY = 'lora-site-chosen';
+const OLD_UPSTREAM_DEFAULT = { lat: 51.102167, lon: -114.098667 };
+function initialSiteChosen(p: SplatParams): boolean {
+  if (decodeSharedHash() || decodeSharedQuery()) return true;
+  try {
+    if (localStorage.getItem(SITE_CHOSEN_KEY) === '1') return true;
+  } catch {
+    /* storage unavailable */
+  }
+  const { tx_lat, tx_lon } = p.transmitter;
+  const isZero = tx_lat === 0 && tx_lon === 0;
+  const isOldDefault = tx_lat === OLD_UPSTREAM_DEFAULT.lat && tx_lon === OLD_UPSTREAM_DEFAULT.lon;
+  return !isZero && !isOldDefault;
+}
+
 const useStore = defineStore('store', {
   state() {
     return {
@@ -239,6 +258,10 @@ const useStore = defineStore('store', {
       highpointMessage: '' as string,
       // Restore from a shared link (#9) or the last-used params (#12).
       splatParams: initialParams(),
+      /** False until the user picks a site (see initialSiteChosen). */
+      siteChosen: false,
+      /** Shown under Run Simulation when there is nothing to run yet. */
+      runHint: '' as string,
       /** App hand-off: run coverage as soon as the map is ready (#cfg/?run=1).
        * Captured at store creation, before consumeSharedLink() clears the URL. */
       autoRun: sharedRunRequested(),
@@ -261,6 +284,15 @@ const useStore = defineStore('store', {
     /** Place or move the draggable draft transmitter marker. */
     setDraftMarker(lat: number, lon: number) {
       if (!map) return;
+      if (!this.siteChosen) {
+        this.siteChosen = true;
+        try {
+          localStorage.setItem(SITE_CHOSEN_KEY, '1');
+        } catch {
+          /* storage unavailable */
+        }
+      }
+      this.runHint = '';
       if (currentMarker) {
         currentMarker.setLngLat([lon, lat]);
         return;
@@ -750,13 +782,16 @@ const useStore = defineStore('store', {
       });
     },
     initMap() {
+      this.siteChosen = initialSiteChosen(this.splatParams);
       map = new maplibregl.Map({
         container: 'map',
         // Start from an empty style and add the basemap in place (see
         // src/map/styles.ts for why setStyle-based switching is avoided).
         style: emptyStyle(),
-        center: [this.splatParams.transmitter.tx_lon, this.splatParams.transmitter.tx_lat],
-        zoom: 9,
+        center: this.siteChosen
+          ? [this.splatParams.transmitter.tx_lon, this.splatParams.transmitter.tx_lat]
+          : [-40, 35],
+        zoom: this.siteChosen ? 9 : 1.5,
         // Needed so the export control can read the WebGL canvas.
         canvasContextAttributes: { preserveDrawingBuffer: true },
         // Default attribution disabled; added explicitly below at bottom-left
@@ -764,14 +799,33 @@ const useStore = defineStore('store', {
         attributionControl: false,
       });
 
-      map.addControl(new SearchControl(), 'top-left');
+      map.addControl(
+        new SearchControl((lat, lon) => {
+          // Picking a search result drops the site pin there too.
+          if (this.simulationState === 'running') return;
+          if (this.placingMode) this.cancelPlaceOnMap();
+          this.setTxCoords(Number(lat.toFixed(6)), Number(lon.toFixed(6)));
+          this.setDraftMarker(lat, lon);
+        }),
+        'top-left'
+      );
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
       map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
       map.addControl(
-        new maplibregl.GeolocateControl({
-          positionOptions: { enableHighAccuracy: true },
-          showUserLocation: true,
-        }),
+        (() => {
+          const geo = new maplibregl.GeolocateControl({
+            positionOptions: { enableHighAccuracy: true },
+            showUserLocation: true,
+          });
+          // "Use my location" also drops the site pin there.
+          geo.on('geolocate', (pos: GeolocationPosition) => {
+            if (this.simulationState === 'running') return;
+            const { latitude, longitude } = pos.coords;
+            this.setTxCoords(Number(latitude.toFixed(6)), Number(longitude.toFixed(6)));
+            this.setDraftMarker(latitude, longitude);
+          });
+          return geo;
+        })(),
         'bottom-left'
       );
       map.addControl(new ExportControl(), 'bottom-left');
@@ -865,10 +919,12 @@ const useStore = defineStore('store', {
       window.addEventListener('resize', () => map?.resize());
       map.once('load', () => map?.resize());
 
-      this.setDraftMarker(
-        this.splatParams.transmitter.tx_lat,
-        this.splatParams.transmitter.tx_lon
-      );
+      if (this.siteChosen) {
+        this.setDraftMarker(
+          this.splatParams.transmitter.tx_lat,
+          this.splatParams.transmitter.tx_lon
+        );
+      }
       // Site markers survive in-session navigation.
       for (const marker of siteMarkers.values()) marker.addTo(map);
     },
@@ -885,6 +941,10 @@ const useStore = defineStore('store', {
     },
     async runSimulation() {
       if (this.simulationState === 'running') {
+        return;
+      }
+      if (!this.siteChosen) {
+        this.runHint = 'Pick your site first: search for a place, use your location, or tap Place on map.';
         return;
       }
       console.log('Simulation running...');

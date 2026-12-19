@@ -10,6 +10,18 @@
         <button
           type="button"
           class="mt-btn mt-btn-ghost mt-btn-sm gap-2"
+          title="How to use the planner"
+          aria-label="How to use the planner"
+          @click="howToOpen = true"
+        >
+          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <span class="hidden sm:inline">How to</span>
+        </button>
+        <button
+          type="button"
+          class="mt-btn mt-btn-ghost mt-btn-sm gap-2"
           title="Copy a shareable link to this configuration"
           @click="store.copyShareLink()"
         >
@@ -41,19 +53,8 @@
 
     <MapLegend />
 
-    <!-- First-run hint, shown until there's a site or it's dismissed. -->
-    <div v-if="showOnboarding" class="pointer-events-none absolute inset-x-0 top-[116px] z-[1000] flex justify-center px-4 lg:top-[72px]">
-      <div class="pointer-events-auto flex max-w-md items-start gap-3 rounded-xl border border-line bg-surface-2/95 px-4 py-3 shadow-lg">
-        <svg viewBox="0 0 24 24" class="mt-0.5 size-5 shrink-0 text-primary" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-        <div class="text-sm">
-          <p class="font-semibold text-ink">Plan your first site</p>
-          <p class="mt-0.5 text-ink-muted">Drag the amber pin (or use “Place on map”) to your iGate or digipeater spot, pick a LoRa APRS preset, then press <span class="text-ink">Run Simulation</span>.</p>
-        </div>
-        <button type="button" class="shrink-0 text-ink-muted hover:text-ink" aria-label="Dismiss hint" @click="dismissOnboarding">
-          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
-        </button>
-      </div>
-    </div>
+    <!-- How-to box: opens itself on a first visit, and from the header "?" any time. -->
+    <HowTo :open="howToOpen" @close="closeHowTo" />
 
     <!-- Dim + dismiss on small screens only (desktop keeps the map usable). -->
     <div v-if="panelOpen" class="fixed inset-0 top-[57px] z-[999] bg-black/40 lg:hidden" @click="panelOpen = false"></div>
@@ -156,6 +157,7 @@
             Cancel
           </button>
         </div>
+        <p v-if="store.runHint" class="mt-2 text-sm text-primary" role="status">{{ store.runHint }}</p>
         <p class="mt-2 text-[0.6875rem] leading-snug text-ink-muted">
           Based on the <a href="https://github.com/meshtastic/meshtastic-site-planner" class="underline">Meshtastic Site Planner</a>, modified for LoRa APRS.
           Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" class="underline">GPL-3.0</a>:
@@ -166,12 +168,12 @@
     </AppDrawer>
 
     <div v-if="store.placingMode" class="mt-place-hint" role="status">
-      <span><span class="mt-place-dot"></span>Click the map to place the transmitter</span>
+      <span><span class="mt-place-dot"></span>Tap the map to place your site</span>
       <button type="button" class="mt-place-cancel" @click="store.cancelPlaceOnMap()">Cancel (Esc)</button>
     </div>
 
     <div v-if="store.linkState === 'placing'" class="mt-place-hint" role="status">
-      <span><span class="mt-place-dot mt-place-dot-target"></span>Click the map to place the link target</span>
+      <span><span class="mt-place-dot mt-place-dot-target"></span>Tap the map to place the link target</span>
       <button type="button" class="mt-place-cancel" @click="store.cancelPlaceTarget()">Cancel (Esc)</button>
     </div>
 
@@ -184,7 +186,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, onMounted, watch } from 'vue';
 import Transmitter from './components/Transmitter.vue';
 import Receiver from './components/Receiver.vue';
 import Environment from './components/Environment.vue';
@@ -194,6 +196,7 @@ import PointToPoint from './components/PointToPoint.vue';
 import AppDrawer from './components/ui/AppDrawer.vue';
 import Section from './components/ui/Section.vue';
 import MapLegend from './components/ui/MapLegend.vue';
+import HowTo from './components/ui/HowTo.vue';
 
 import { useStore } from './store.ts';
 import type { Site } from './types.ts';
@@ -204,23 +207,36 @@ const store = useStore();
 // Map-first on small screens; the panel opens by default on desktop.
 const panelOpen = ref(true);
 onMounted(() => {
-  if (window.matchMedia('(max-width: 1023px)').matches) panelOpen.value = false;
+  if (isSmallScreen()) panelOpen.value = false;
 });
 
-// First-run hint: shown until the user has a site (or dismisses it). Dismissal
-// persists so it doesn't nag returning users.
-const onboardDismissed = ref(localStorage.getItem('mt-onboard-dismissed') === '1');
-const showOnboarding = computed(
-  () => store.localSites.length === 0 && store.simulationState !== 'running' && !onboardDismissed.value
-);
-const dismissOnboarding = () => {
-  onboardDismissed.value = true;
+// How-to box: shown automatically once per browser, then only from the "?"
+// button in the header (which is on every screen).
+const HOWTO_KEY = 'lora-howto-seen';
+const howToOpen = ref(false);
+try {
+  howToOpen.value = localStorage.getItem(HOWTO_KEY) !== '1';
+} catch {
+  /* storage unavailable: don't auto-open */
+}
+const closeHowTo = () => {
+  howToOpen.value = false;
   try {
-    localStorage.setItem('mt-onboard-dismissed', '1');
+    localStorage.setItem(HOWTO_KEY, '1');
   } catch {
     /* storage unavailable */
   }
 };
+
+// On phones the panel covers the map, so get it out of the way whenever the
+// user is asked to tap the map (place the site or a link target).
+const isSmallScreen = () => window.matchMedia('(max-width: 1023px)').matches;
+watch(
+  () => store.placingMode || store.linkState === 'placing',
+  (tapping) => {
+    if (tapping && isSmallScreen()) panelOpen.value = false;
+  }
+);
 
 // Each site keeps its own color scale (#17); show a swatch matching its
 // overlay so sites are distinguishable in the list.

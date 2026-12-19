@@ -47,6 +47,9 @@ export class SearchControl implements IControl {
   private map?: MlMap;
   private inFlight?: AbortController;
 
+  /** `onPick` runs when the user picks a result (the store drops the site pin there). */
+  constructor(private readonly onPick?: (lat: number, lon: number) => void) {}
+
   onAdd(map: MlMap): HTMLElement {
     this.map = map;
     const div = document.createElement('div');
@@ -92,6 +95,7 @@ export class SearchControl implements IControl {
             }
             input.value = p.label;
             clearResults();
+            this.onPick?.(p.lat, p.lon);
           };
           results.appendChild(item);
         }

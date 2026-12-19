@@ -1,0 +1,80 @@
+<template>
+  <div
+    v-if="open"
+    class="fixed inset-0 z-[1200] flex items-center justify-center bg-black/60 p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="howto-title"
+    @click.self="$emit('close')"
+  >
+    <div class="flex max-h-[85vh] w-full max-w-lg flex-col rounded-xl border border-line bg-surface shadow-2xl">
+      <div class="flex items-center justify-between border-b border-line px-5 py-4">
+        <h2 id="howto-title" class="text-lg font-bold text-ink">How to use the planner</h2>
+        <button type="button" class="text-ink-muted hover:text-ink" aria-label="Close" @click="$emit('close')">
+          <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+      <ol class="howto-steps flex-1 space-y-3 overflow-y-auto px-5 py-4 text-sm text-ink-muted">
+        <li>
+          <b>Find your spot.</b> Type a town or address in the search box and press Enter, then pick a result.
+          The amber pin drops there. The target button at the bottom left uses your current location instead.
+        </li>
+        <li>
+          <b>Put the pin exactly where the antenna is.</b> Drag the pin, or open the
+          <b>sliders</b> button at the top right, tap <b>Place on map</b>, then tap the map.
+          <b>Snap to highest point</b> moves it to the highest ground nearby.
+        </li>
+        <li>
+          <b>Describe the site.</b> In the same panel, pick a <b>LoRa APRS preset</b> and the
+          <b>board</b> that transmits. Antenna height and gain matter most.
+        </li>
+        <li>
+          <b>Describe the tracker.</b> Under <b>Tracker and radio</b>, set the height and antenna of the
+          radio at the other end: a car tracker or a handheld.
+        </li>
+        <li>
+          <b>Tap Run Simulation.</b> The first run downloads terrain for the area, so it is slower than later runs.
+        </li>
+        <li>
+          <b>Read the map.</b> Color shows how far the signal is above the radio's sensitivity:
+          yellow is strong, purple is barely there, and no color means no coverage is predicted.
+          Dark gaps are hills blocking the signal.
+        </li>
+        <li>
+          <b>Compare and share.</b> Run more sites to compare them. Tap a site's pin for its numbers.
+          <b>Share</b> copies a link to your setup, and the download button saves the map as an image.
+        </li>
+      </ol>
+
+      <div class="border-t border-line px-5 py-3 text-xs text-ink-muted">
+        This is a terrain model, not a guarantee: it does not know about trees, buildings or local noise,
+        so real range is usually shorter. Check it on the road with the
+        <a href="https://loraaprs.io/wardriver/" class="text-primary underline">Wardriver</a>.
+      </div>
+
+      <div class="border-t border-line px-5 py-3">
+        <button type="button" class="mt-btn mt-btn-primary w-full" @click="$emit('close')">Close</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+defineProps<{ open: boolean }>();
+defineEmits<{ close: [] }>();
+</script>
+
+<style scoped>
+.howto-steps {
+  list-style: decimal;
+  padding-left: 2.5rem;
+}
+.howto-steps li::marker {
+  color: var(--mt-primary);
+  font-weight: 700;
+}
+.howto-steps b {
+  color: var(--mt-on-surface);
+}
+</style>
