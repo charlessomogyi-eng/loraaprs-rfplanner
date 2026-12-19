@@ -11,7 +11,7 @@
  *    the terrain path loss, which depends on frequency, antenna heights,
  *    power, antenna gains and feedline loss.
  *  - Board powers: T3 V1.6.1 433 MHz uses an SX1278 (20 dBm); T-Deck Plus
- *    uses an SX1262 (22 dBm); T-Beam 1W has a PA rated 1 W (30 dBm).
+ *    uses an SX1262 (22 dBm); T-Beam 1W has a PA rated 1 W (30 dBm; LILYGO lists a 433 MHz module for it, 400-520 MHz, max 32 dBm).
  */
 
 export const LORA_APRS_FREQ_MHZ = 433.775;
@@ -26,7 +26,7 @@ export interface BoardProfile {
 export const BOARDS: BoardProfile[] = [
   { label: 'LILYGO T3 V1.6.1 (20 dBm, 100 mW)', tx_power: 0.1 },
   { label: 'LILYGO T-Deck Plus (22 dBm, 158 mW)', tx_power: 0.158 },
-  { label: 'LILYGO T-Beam 1W (30 dBm, 1 W)', tx_power: 1.0 },
+  { label: 'LILYGO T-Beam 1W, 433 MHz version (30 dBm, 1 W)', tx_power: 1.0 },
 ];
 
 /** A role preset sets heights, gains and feedline loss for both ends. It
