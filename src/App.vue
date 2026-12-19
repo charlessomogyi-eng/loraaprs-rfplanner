@@ -75,7 +75,7 @@
     <AppDrawer v-model="panelOpen" title="Plan a site">
       <div class="mb-3 rounded-lg border-l-4 border-primary bg-surface-2 px-3 py-2 text-[0.8125rem] leading-snug">
         <p class="font-semibold text-ink">A model, not a guarantee.</p>
-        <p class="mt-0.5 text-ink-muted">This predicts coverage from terrain only. Trees, buildings and local noise are not modeled, so real coverage is usually smaller. Drive it with the <a href="https://loraaprs.io/wardriver/" class="text-primary">Wardriver</a> to see what actually gets heard.</p>
+        <p class="mt-0.5 text-ink-muted">This predicts coverage from terrain only. Trees, buildings and local noise are not modeled, so real coverage is usually smaller. The <a href="https://loraaprs.io/wardriver/" class="text-primary">LoRa APRS Wardriver</a>, which will let you drive an area and see what actually gets heard, is still under construction.</p>
       </div>
       <Section title="Site (iGate or digipeater)" :default-open="true"><Transmitter /></Section>
       <Section title="Tracker and radio" :default-open="true"><Receiver /></Section>
