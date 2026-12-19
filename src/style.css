@@ -258,9 +258,9 @@ body {
   font-size: 0.8125rem;
   text-align: left;
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.3;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .mt-search-item:last-child {

@@ -47,7 +47,8 @@
         </li>
       </ol>
 
-      <div class="border-t border-line px-5 py-3 text-xs text-ink-muted">
+      <p class="border-t border-line px-5 pt-2 text-center text-[0.6875rem] text-ink-muted">Scroll for all the steps</p>
+      <div class="px-5 pb-3 pt-1 text-xs text-ink-muted">
         This is a terrain model, not a guarantee: it does not know about trees, buildings or local noise,
         so real range is usually shorter. Check it on the road with the
         <a href="https://loraaprs.io/wardriver/" class="text-primary underline">Wardriver</a>.

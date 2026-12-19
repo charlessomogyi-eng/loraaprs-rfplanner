@@ -210,22 +210,11 @@ onMounted(() => {
   if (isSmallScreen()) panelOpen.value = false;
 });
 
-// How-to box: shown automatically once per browser, then only from the "?"
-// button in the header (which is on every screen).
-const HOWTO_KEY = 'lora-howto-seen';
-const howToOpen = ref(false);
-try {
-  howToOpen.value = localStorage.getItem(HOWTO_KEY) !== '1';
-} catch {
-  /* storage unavailable: don't auto-open */
-}
+// How-to box: opens every time the planner loads. Close is one tap, and the
+// "?" button in the header (on every screen) brings it back.
+const howToOpen = ref(true);
 const closeHowTo = () => {
   howToOpen.value = false;
-  try {
-    localStorage.setItem(HOWTO_KEY, '1');
-  } catch {
-    /* storage unavailable */
-  }
 };
 
 // On phones the panel covers the map, so get it out of the way whenever the
