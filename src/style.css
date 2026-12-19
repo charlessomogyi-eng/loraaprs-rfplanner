@@ -333,7 +333,8 @@ body {
 .mt-pin {
   background: transparent;
   border: none !important;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+  /* No CSS filter here: drop-shadow on a moving marker rendered as a black
+   * block under the pin on Android Chrome. The pin has its own dark stroke. */
 }
 
 /* Kill the inline-SVG baseline gap so the tip sits exactly on the anchor

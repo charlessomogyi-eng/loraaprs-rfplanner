@@ -788,15 +788,17 @@ const useStore = defineStore('store', {
       // Compact (collapsed to an "i" that expands on click), bottom-left so the
       // right-hand drawer never covers it. Basemap credits come from the tile
       // source; the terrain and license credits are added here.
-      map.addControl(
-        new maplibregl.AttributionControl({
+      const attribution = new maplibregl.AttributionControl({
           compact: true,
           customAttribution:
             'Terrain: SRTM courtesy of the U.S. Geological Survey, via AWS Open Data · ' +
             '<a href="https://github.com/charlessomogyi-eng/loraaprs-rfplanner">Source (GPL-3.0)</a>',
-        }),
-        'bottom-left'
-      );
+      });
+      map.addControl(attribution, 'bottom-left');
+      // MapLibre opens the compact control on first load and only folds it up
+      // after the first map move. Start folded so the credits show as the "i"
+      // (still one tap away) instead of a banner across a phone screen.
+      attribution._container?.classList.remove('maplibregl-compact-show');
 
       // Apply the default basemap and (re-)add overlays once the empty
       // style is ready.
