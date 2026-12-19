@@ -26,6 +26,7 @@
     "@tailwindcss/vite": "^4.3.1",
     "@types/d3-contour": "^3.0.6",
     "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.12",
     "@vitejs/plugin-vue": "^6.0.1",
     "tailwindcss": "^4.3.1",
     "typescript": "~5.9.2",

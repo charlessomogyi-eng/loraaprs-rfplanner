@@ -1,10 +1,20 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
+import { execSync } from 'node:child_process'
+
+// Short git commit, shown in bug reports so we know which build someone ran.
+let commit = 'dev'
+try {
+  commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || 'dev'
+} catch {
+  /* not a git checkout (or no git on the build machine) */
+}
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
   plugins: [vue(), tailwindcss()],
+  define: { __APP_COMMIT__: JSON.stringify(commit) },
   // Relative asset paths in production so the build works at any path. The
   // app has no client-side routing, so a relative base is safe. Dev stays '/'.
   base: command === 'build' ? './' : '/',

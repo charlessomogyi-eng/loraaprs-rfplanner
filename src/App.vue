@@ -10,6 +10,18 @@
         <button
           type="button"
           class="mt-btn mt-btn-ghost mt-btn-sm gap-2"
+          title="Report a bug or ask a question"
+          aria-label="Report a bug or ask a question"
+          @click="bugOpen = true"
+        >
+          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 8v4m0 4h.01" /><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+          </svg>
+          <span class="hidden sm:inline">Report bug</span>
+        </button>
+        <button
+          type="button"
+          class="mt-btn mt-btn-ghost mt-btn-sm gap-2"
           title="How to use the planner"
           aria-label="How to use the planner"
           @click="howToOpen = true"
@@ -55,6 +67,7 @@
 
     <!-- How-to box: opens itself on a first visit, and from the header "?" any time. -->
     <HowTo :open="howToOpen" @close="closeHowTo" />
+    <BugReport :open="bugOpen" @close="bugOpen = false" />
 
     <!-- Dim + dismiss on small screens only (desktop keeps the map usable). -->
     <div v-if="panelOpen" class="fixed inset-0 top-[57px] z-[999] bg-black/40 lg:hidden" @click="panelOpen = false"></div>
@@ -197,6 +210,7 @@ import AppDrawer from './components/ui/AppDrawer.vue';
 import Section from './components/ui/Section.vue';
 import MapLegend from './components/ui/MapLegend.vue';
 import HowTo from './components/ui/HowTo.vue';
+import BugReport from './components/ui/BugReport.vue';
 
 import { useStore } from './store.ts';
 import type { Site } from './types.ts';
@@ -213,6 +227,7 @@ onMounted(() => {
 // How-to box: opens every time the planner loads. Close is one tap, and the
 // "?" button in the header (on every screen) brings it back.
 const howToOpen = ref(true);
+const bugOpen = ref(false);
 const closeHowTo = () => {
   howToOpen.value = false;
 };
