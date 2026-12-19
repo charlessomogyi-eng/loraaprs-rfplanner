@@ -60,7 +60,7 @@ export class SearchControl implements IControl {
 
     const input = document.createElement('input');
     input.type = 'search';
-    input.placeholder = 'Search for a place…';
+    input.placeholder = 'Type a place, press Enter';
     input.className = 'mt-search-input';
     input.setAttribute('aria-label', 'Search for a place');
 
@@ -128,7 +128,15 @@ export class SearchControl implements IControl {
     // Don't let map keyboard shortcuts (zoom, pan) eat typing.
     input.addEventListener('keydown', (e) => e.stopPropagation());
 
+    // Tappable magnifier: submits the search (Enter does the same).
+    const go = document.createElement('button');
+    go.type = 'submit';
+    go.className = 'mt-search-go';
+    go.setAttribute('aria-label', 'Search');
+    go.title = 'Search';
+
     form.appendChild(input);
+    form.appendChild(go);
     div.appendChild(form);
     div.appendChild(results);
     this.container = div;
