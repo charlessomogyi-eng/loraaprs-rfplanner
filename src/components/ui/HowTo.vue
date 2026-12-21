@@ -52,7 +52,7 @@
         This is a terrain model, not a guarantee: it does not know about trees, buildings or local noise,
         so real range is usually shorter. The
         <a href="https://loraaprs.io/wardriver/" class="text-primary underline">LoRa APRS Wardriver</a>,
-        for checking it on the road, is still under construction.
+        for checking it on the road, is in beta. Drive it and see what actually gets heard.
       </div>
 
       <div class="border-t border-line px-5 py-3">
