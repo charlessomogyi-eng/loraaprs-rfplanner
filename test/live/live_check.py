@@ -21,7 +21,7 @@ SITE = os.environ.get("SITE", "https://loraaprs.io/rfplanner/")
 COMMIT = os.environ.get("COMMIT", "")
 RUN = ("?lat=39.7392&lon=-104.9903&name=Check&tx_power=0.1&tx_freq=433.775&tx_height=8&tx_gain=7&rx_sensitivity=-137"
        "&rx_height=1.5&rx_loss=1.5&max_range=30&high_res=0&run=1")
-AREA_KM2 = float(os.environ.get("AREA_KM2", "0"))       # 0: only report it
+AREA_KM2 = float(os.environ.get("AREA_KM2", "1790.9"))  # measured 2026-12-23 with the engine that passes the golden tests; 0: only report
 TOLERANCE = 0.03
 UA = {"User-Agent": "loraaprs-rfplanner-watch"}
 
@@ -41,7 +41,10 @@ def prediction(browser):
             raise AssertionError("the run failed: " + " ".join(page.locator("[role=alert]").all_text_contents())[:200])
         area = float(page.locator(".mt-site-stats").first.get_attribute("data-area"))
         print(f"      opened in {opened:.1f} s, answer after {time.time() - t:.1f} s, area {area:.1f} km2")
+        page.wait_for_timeout(4000)
+        page.screenshot(path="live-check.png")
         assert area > 1, "the prediction is empty"
+        assert "No terrain data" not in page.locator("aside").text_content(), "the terrain data was missing"
         if AREA_KM2:
             assert abs(area - AREA_KM2) <= AREA_KM2 * TOLERANCE, f"the prediction changed: {area:.0f} km2, expected about {AREA_KM2:.0f}"
         assert not errors, "script error: " + "; ".join(errors[:3])

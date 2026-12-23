@@ -35,6 +35,7 @@ jobs:
         if: always()
         run: |
           mkdir /tmp/log && (date -u; echo "${{ github.event_name }} run ${{ github.run_number }}"; cat check.log) > /tmp/log/live-check.log || true
+          cp live-check.png /tmp/log/ || true
           cd /tmp/log && git init -q -b live-check-log && git add .
           git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Live check"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" live-check-log
