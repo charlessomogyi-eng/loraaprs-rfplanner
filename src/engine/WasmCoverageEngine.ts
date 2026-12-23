@@ -120,6 +120,13 @@ export class WasmCoverageEngine implements CoverageEngine {
     this.poolSize = Math.max(1, opts.poolSize ?? defaultPoolSize());
   }
 
+  /** Fetch the engine and its worker ahead of the first run, so a run still
+   * works after a new version is published or the connection drops. */
+  async warmUp(): Promise<void> {
+    await this.getModule();
+    if (!this.disposed) this.ensureWorkers(1);
+  }
+
   async run(params: EngineRunParams, opts: CoverageRunOptions): Promise<CoverageResult> {
     if (this.disposed) throw new Error('engine disposed');
     if (this.busy) throw new Error('a simulation is already running');

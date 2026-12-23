@@ -66,6 +66,7 @@ describe('TerrainService', () => {
       fetchFn: (async () => {
         throw new TypeError('network down');
       }) as typeof fetch,
+      retryDelaysMs: [],
     });
     await expect(svc.getPage(PAGE)).rejects.toBeInstanceOf(TerrainError);
   });
@@ -99,5 +100,43 @@ describe('TerrainService', () => {
       [0, 1, 2, 3, 4].map((i) => svc.getPage({ minNorth: 40 + i, minWest: 100 }))
     );
     expect(peak).toBeLessThanOrEqual(2);
+  });
+
+  it('tries again after a hiccup', async () => {
+    let calls = 0;
+    const gz = syntheticHgtGz(9);
+    const svc = new TerrainService({
+      retryDelaysMs: [1, 1],
+      fetchFn: (async () => (++calls <= 2 ? new Response('busy', { status: 503 }) : new Response(gz))) as typeof fetch,
+    });
+    expect((await svc.getPage(PAGE))![0]).toBe(9);
+    expect(calls).toBe(3);
+  });
+
+  it('gives up on a silent connection instead of waiting forever', async () => {
+    const svc = new TerrainService({
+      retryDelaysMs: [],
+      stallMs: 20,
+      fetchFn: ((_url: string, init: RequestInit) =>
+        new Promise((_ok, fail) => {
+          init.signal!.addEventListener('abort', () => fail(init.signal!.reason));
+        })) as unknown as typeof fetch,
+    });
+    await expect(svc.getPage(PAGE)).rejects.toBeInstanceOf(TerrainError);
+  });
+
+  it('stops retrying when the run is cancelled', async () => {
+    const ctl = new AbortController();
+    let calls = 0;
+    const svc = new TerrainService({
+      retryDelaysMs: [20, 20],
+      fetchFn: (async () => {
+        calls++;
+        setTimeout(() => ctl.abort(), 1);
+        return new Response('busy', { status: 503 });
+      }) as typeof fetch,
+    });
+    await expect(svc.getPage(PAGE, { signal: ctl.signal })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(calls).toBe(2);
   });
 });

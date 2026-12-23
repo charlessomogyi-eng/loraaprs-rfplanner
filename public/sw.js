@@ -12,7 +12,9 @@
  * engine, and any already-fetched terrain work offline. Bump CACHE to evict.
  */
 
-const CACHE = 'loraaprs-rfplanner-v1';
+const CACHE = 'loraaprs-rfplanner-v2';
+// How long to wait for the network before opening the saved copy instead.
+const NAV_TIMEOUT_MS = 6000;
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './favicon.ico'];
 
 self.addEventListener('install', (event) => {
@@ -40,13 +42,25 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./', copy));
+      (async () => {
+        const saved = async () => (await caches.match('./')) || (await caches.match('./index.html'));
+        const network = fetch(req).then((res) => {
+          // Never save an error page as the offline copy.
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put('./', copy));
+          }
           return res;
-        })
-        .catch(() => caches.match('./').then((r) => r || caches.match('./index.html')))
+        });
+        const late = new Promise((resolve) => setTimeout(resolve, NAV_TIMEOUT_MS));
+        try {
+          const res = await Promise.race([network, late]);
+          if (res && res.status < 500) return res;
+          return (await saved()) || (await network);
+        } catch {
+          return (await saved()) || Response.error();
+        }
+      })()
     );
     return;
   }

@@ -63,6 +63,35 @@
     <!-- Map fills the viewport; the drawer overlays its right edge. -->
     <div id="map" ref="map"></div>
 
+    <div v-if="store.mapError" class="fixed inset-x-4 top-24 z-[600] mx-auto max-w-md rounded-xl border border-danger bg-danger-bg p-4 text-sm text-on-danger-bg" role="alert">
+      {{ store.mapError }}
+    </div>
+    <div v-if="store.notice" class="mt-notice" role="status">{{ store.notice }}</div>
+
+    <!-- Phones: run from the map and read the result there, because the panel
+         covers the map. Larger screens have both side by side. -->
+    <div v-if="!panelOpen && !tapping" class="mt-mapbar lg:hidden">
+      <div v-if="store.simulationState === 'failed' && store.errorMessage" class="mt-mapcard border-danger" role="alert">
+        {{ store.errorMessage }}
+      </div>
+      <div v-else-if="store.lastResult" class="mt-mapcard" role="status">
+        <button type="button" class="float-right -mt-1 -mr-1 grid size-8 place-items-center text-ink-muted" aria-label="Close result" @click="store.lastResult = null">
+          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+        <b class="text-ink">{{ store.lastResult.name }}</b><br />{{ store.lastResult.text }}
+        <span v-if="store.lastResult.note" class="mt-1 block text-primary">{{ store.lastResult.note }}</span>
+      </div>
+      <div v-if="store.progress" class="mt-mapcard flex items-center gap-3" role="status">
+        <span class="mt-spinner" aria-hidden="true"></span>
+        <span class="flex-1">{{ progressLabel() }}</span>
+        <button type="button" class="mt-btn mt-btn-ghost mt-btn-sm" @click="store.cancelSimulation">Cancel</button>
+      </div>
+      <div v-else class="flex justify-end gap-2">
+        <button type="button" class="mt-btn mt-btn-ghost bg-canvas" @click="panelOpen = true">Settings</button>
+        <button v-if="store.hasDraft" type="button" class="mt-btn mt-btn-primary" @click="store.runSimulation">{{ buttonText() }}</button>
+      </div>
+    </div>
+
     <MapLegend />
 
     <!-- How-to box: opens itself on a first visit, and from the header "?" any time. -->
@@ -75,7 +104,7 @@
     <AppDrawer v-model="panelOpen" title="Plan a site">
       <div class="mb-3 rounded-lg border-l-4 border-primary bg-surface-2 px-3 py-2 text-[0.8125rem] leading-snug">
         <p class="font-semibold text-ink">A model, not a guarantee.</p>
-        <p class="mt-0.5 text-ink-muted">This predicts coverage from terrain only. Trees, buildings and local noise are not modeled, so real coverage is usually smaller. The <a href="https://loraaprs.io/wardriver/" class="text-primary">LoRa APRS Wardriver</a>, which will let you drive an area and see what actually gets heard, is still under construction.</p>
+        <p class="mt-0.5 text-ink-muted">This predicts coverage from terrain only. Trees, buildings and local noise are not modeled, so real coverage is usually smaller. The <a href="https://loraaprs.io/wardriver/" class="text-primary">LoRa APRS Wardriver</a>, in beta, shows what actually gets heard when you drive the area.</p>
       </div>
       <Section title="Site (iGate or digipeater)" :default-open="true"><Transmitter /></Section>
       <Section title="Tracker and radio" :default-open="true"><Receiver /></Section>
@@ -112,7 +141,8 @@
               <span class="size-2.5 shrink-0 rounded-full" :style="{ background: siteColor(site) }" aria-hidden="true"></span>
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm">{{ site.params.transmitter.name }}</span>
-                <span class="block truncate text-xs text-ink-muted">{{ statsLine(site) }}</span>
+                <span class="mt-site-stats block text-xs text-ink-muted" :data-area="site.stats.areaKm2" :data-range="site.stats.maxRangeKm">{{ statsLine(site) }}</span>
+                <span v-if="site.note" class="block text-xs text-primary">{{ site.note }}</span>
               </span>
             </button>
             <button
@@ -191,15 +221,15 @@
     </div>
 
     <div v-if="store.measureMode" class="mt-place-hint" role="status">
-      <span v-if="store.measureResult"><span class="mt-place-dot"></span>{{ store.measureResult.distanceKm.toFixed(2) }} km · {{ Math.round(store.measureResult.bearingDeg) }}&deg; — click to measure again</span>
-      <span v-else><span class="mt-place-dot"></span>Click two points to measure distance</span>
+      <span v-if="store.measureResult"><span class="mt-place-dot"></span>{{ store.measureResult.distanceKm.toFixed(2) }} km ({{ (store.measureResult.distanceKm * 0.621371).toFixed(2) }} mi) · {{ Math.round(store.measureResult.bearingDeg) }}&deg;. Tap to measure again</span>
+      <span v-else><span class="mt-place-dot"></span>Tap two points to measure distance</span>
       <button type="button" class="mt-place-cancel" @click="store.endMeasure()">Done (Esc)</button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue';
+import { computed, ref, onMounted, onUnmounted, watch } from 'vue';
 import Transmitter from './components/Transmitter.vue';
 import Receiver from './components/Receiver.vue';
 import Environment from './components/Environment.vue';
@@ -215,6 +245,7 @@ import BugReport from './components/ui/BugReport.vue';
 import { useStore } from './store.ts';
 import type { Site } from './types.ts';
 import { colormapLut } from './render/colormaps.ts';
+import { statsText } from './format.ts';
 
 const store = useStore();
 
@@ -224,9 +255,10 @@ onMounted(() => {
   if (isSmallScreen()) panelOpen.value = false;
 });
 
-// How-to box: opens every time the planner loads. Close is one tap, and the
-// "?" button in the header (on every screen) brings it back.
-const howToOpen = ref(true);
+// How-to box: opens every time the planner loads, except from a shared link
+// that shows its coverage right away. Close is one tap, and the "?" button in
+// the header (on every screen) brings it back.
+const howToOpen = ref(!store.autoRun);
 const bugOpen = ref(false);
 const closeHowTo = () => {
   howToOpen.value = false;
@@ -242,6 +274,25 @@ watch(
   }
 );
 
+const tapping = computed(() => store.placingMode || store.measureMode || store.linkState === 'placing');
+
+// A finished run belongs to the map, so uncover it on a phone.
+watch(
+  () => store.simulationState,
+  (state) => {
+    if (state === 'completed' && isSmallScreen()) panelOpen.value = false;
+  }
+);
+
+// Escape closes whichever box is open.
+const onKey = (e: KeyboardEvent) => {
+  if (e.key !== 'Escape') return;
+  howToOpen.value = false;
+  bugOpen.value = false;
+};
+onMounted(() => window.addEventListener('keydown', onKey));
+onUnmounted(() => window.removeEventListener('keydown', onKey));
+
 // Each site keeps its own color scale (#17); show a swatch matching its
 // overlay so sites are distinguishable in the list.
 const siteColor = (site: Site) => {
@@ -251,16 +302,11 @@ const siteColor = (site: Site) => {
 };
 
 // Compact coverage summary shown under each site name: area + max range.
-const statsLine = (site: Site) => {
-  const s = site.stats;
-  if (!s) return '';
-  const area = s.areaKm2 >= 100 ? Math.round(s.areaKm2) : s.areaKm2.toFixed(1);
-  return `${area} km² covered · ${s.maxRangeKm.toFixed(1)} km range`;
-};
+const statsLine = (site: Site) => (site.stats ? statsText(site.stats) : '');
 
 const buttonText = () => {
   if (store.simulationState === 'running') return 'Running';
-  if (store.simulationState === 'failed') return 'Failed';
+  if (store.simulationState === 'failed') return 'Try again';
   return 'Run Simulation';
 };
 

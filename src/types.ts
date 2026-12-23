@@ -11,6 +11,8 @@ export interface Site {
     visible: boolean;
     /** Coverage area / range / fraction, computed once at simulation time. */
     stats: CoverageStats;
+    /** A caution about this result (edge of plot, no terrain data), or ''. */
+    note?: string;
 }
 export interface SplatParams {
     transmitter: {

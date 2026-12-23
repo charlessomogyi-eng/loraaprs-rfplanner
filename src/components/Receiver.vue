@@ -3,7 +3,7 @@
     <p class="mt-hint mb-3">The other end of the link: a tracker in a car or in your hand.</p>
     <div class="grid grid-cols-2 gap-2">
       <div>
-        <label for="rx_height" class="mt-label">Tracker height AGL (m)</label>
+        <label for="rx_height" class="mt-label">Height (m) <span class="font-normal">{{ feetHint(receiver.rx_height) }}</span></label>
         <input v-model="receiver.rx_height" type="number" class="mt-input" id="rx_height" min="0" step="0.1" title="About 1.5 m on a car roof, about 1 m in a hand." />
       </div>
       <div>
@@ -28,5 +28,6 @@
 
 <script setup lang="ts">
 import { useStore } from '../store.ts';
+import { feetHint } from '../format.ts';
 const receiver = useStore().splatParams.receiver;
 </script>

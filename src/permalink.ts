@@ -48,9 +48,11 @@ export function decodeSharedHash(): unknown | null {
   return decodeParams(part.slice(HASH_PREFIX.length));
 }
 
-/** Full shareable URL for the given params. */
+/** Full shareable URL for the given params. It asks the planner to run on
+ * open, so the person who gets it sees the coverage and not just the form. A
+ * long or high-resolution run is left for them to start. */
 export function buildShareUrl(params: SplatParams): string {
-  return `${location.origin}${location.pathname}#${HASH_PREFIX}${encodeParams(params)}`;
+  return `${location.origin}${location.pathname}#${HASH_PREFIX}${encodeParams(params)}${params.simulation.high_resolution || params.simulation.simulation_extent > 60 ? '' : '&run=1'}`;
 }
 
 /** Remove the cfg hash from the address bar without reloading (so later edits
@@ -171,8 +173,7 @@ export function decodeSharedQuery(): Record<string, unknown> | null {
 }
 
 /** True if the URL asks the planner to compute coverage immediately on load
- * (`?run=1` or `#...&run=1`). Ordinary shared permalinks omit it so they don't
- * kick off a heavy simulation unexpectedly. */
+ * (`?run=1` or `#...&run=1`). */
 export function sharedRunRequested(): boolean {
   if (typeof location === 'undefined') return false;
   if (isTruthy(new URLSearchParams(location.search).get('run'))) return true;

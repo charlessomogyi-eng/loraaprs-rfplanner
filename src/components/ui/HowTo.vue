@@ -17,12 +17,12 @@
 
       <ol class="howto-steps flex-1 space-y-3 overflow-y-auto px-5 py-4 text-sm text-ink-muted">
         <li>
-          <b>Find your spot.</b> Type a town or address in the search box and press Enter, then pick a result.
-          The amber pin drops there. The target button at the bottom left uses your current location instead.
+          <b>Find your spot.</b> Type a town, an address, coordinates or a grid square (like FN20qi) in the search box and
+          press Enter. The amber pin drops there. The target button at the bottom left uses your current location instead.
         </li>
         <li>
-          <b>Put the pin exactly where the antenna is.</b> Drag the pin, or open the
-          <b>sliders</b> button at the top right, tap <b>Place on map</b>, then tap the map.
+          <b>Put the pin exactly where the antenna is.</b> Drag the pin, or open
+          the settings (the <b>sliders</b> button at the top right), tap <b>Place on map</b>, then tap the map.
           <b>Snap to highest point</b> moves it to the highest ground nearby.
         </li>
         <li>
@@ -34,7 +34,7 @@
           radio at the other end: a car tracker or a handheld.
         </li>
         <li>
-          <b>Tap Run Simulation.</b> The first run downloads terrain for the area, so it is slower than later runs.
+          <b>Tap Run Simulation.</b> On a phone the button is also on the map, at the bottom right. The first run downloads terrain for the area, so it is slower than later runs.
         </li>
         <li>
           <b>Read the map.</b> Color shows how far the signal is above the radio's sensitivity:
@@ -42,8 +42,8 @@
           Dark gaps are hills blocking the signal.
         </li>
         <li>
-          <b>Compare and share.</b> Run more sites to compare them. Tap a site's pin for its numbers.
-          <b>Share</b> copies a link to your setup, and the download button saves the map as an image.
+          <b>Compare and share.</b> Run more sites to compare them. Change a setting and run the same spot again to see the
+          difference. Tap a site's pin for its numbers. <b>Share</b> copies a link that opens your coverage (it includes the site's exact location), and the download button saves the map as an image.
         </li>
       </ol>
 

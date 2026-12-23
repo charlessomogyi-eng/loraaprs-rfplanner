@@ -1,6 +1,6 @@
 # LoRa APRS RF Planner
 
-A free, open-source coverage planner for LoRa APRS (433.775 MHz). Pick a spot for an iGate or digipeater, set the antenna height, gain, power and feedline loss, and see where a tracker at car or hand height should be able to work with it.
+A free, open-source coverage planner for LoRa APRS (433.775 MHz by default, any frequency from 20 MHz to 20 GHz). Pick a spot for an iGate or digipeater, set the antenna height, gain, power and feedline loss, and see where a tracker at car or hand height should be able to work with it.
 
 Live at **https://loraaprs.io/rfplanner/** (part of [loraaprs.io](https://loraaprs.io)).
 
@@ -37,9 +37,15 @@ The output in `dist/` is a fully static site with relative paths, so it works un
 ## Data and services
 
 - Terrain: SRTM, courtesy of the U.S. Geological Survey, served from the AWS Open Data terrain tiles.
+- Place search: OpenStreetMap Nominatim, with Photon by komoot as the backup. Coordinates and grid squares need neither.
 - Basemaps: [OpenFreeMap](https://openfreemap.org), © OpenMapTiles, data from OpenStreetMap.
 - Place search: OpenStreetMap Nominatim, searched only when you press Enter, per its [usage policy](https://operations.osmfoundation.org/policies/nominatim/).
 
 ## License
 
 GPL-3.0, see [LICENSE](LICENSE). SPLAT! is included as a git submodule under its own GPL license.
+
+## Checks
+
+- `.github/workflows/ci.yml` runs the tests and the build on every push.
+- `.github/workflows/watch.yml` opens the live planner in a real browser every hour and after every push, runs one prediction and compares it with a known answer (`test/live/live_check.py`). The last result is on the `live-check-log` branch.

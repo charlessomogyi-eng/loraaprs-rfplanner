@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia';
 // import { useLocalStorage } from '@vueuse/core';
-import { randanimalSync } from 'randanimal';
 import maplibregl from 'maplibre-gl';
 import { type Site, type SplatParams } from './types.ts';
 import { cloneObject } from './utils.ts';
@@ -26,7 +25,10 @@ import {
   clearSharedQuery,
 } from './permalink.ts';
 import { coverageStats } from './coverageStats.ts';
-import { TerrainService } from './terrain/TerrainService.ts';
+import { areaKmMi, kmMi, statsNote, statsText, uniqueName } from './format.ts';
+import { checkParams } from './validate.ts';
+import { friendlyError } from './errors.ts';
+import { TerrainError, TerrainService } from './terrain/TerrainService.ts';
 
 // Module-level singletons: workers, terrain cache, and map handles outlive
 // store hot-reloads and never need to be reactive.
@@ -51,6 +53,10 @@ let measureClickHandler: ((e: maplibregl.MapMouseEvent) => void) | undefined;
 let measureEscHandler: ((e: KeyboardEvent) => void) | undefined;
 let measureA: { lat: number; lon: number } | null = null;
 const MEASURE_SRC = 'mt-measure';
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+/** The site name the planner filled in itself; it may replace it until the
+ * user types their own. */
+let autoName = 'Site 1';
 
 /** Wrap a longitude into [-180, 180). */
 function wrapLon(lon: number): number {
@@ -102,7 +108,6 @@ function getTerrain(): TerrainService {
 function buildSitePopup(site: Site): HTMLElement {
   const t = site.params.transmitter;
   const s = site.stats;
-  const km2 = s.areaKm2 >= 100 ? String(Math.round(s.areaKm2)) : s.areaKm2.toFixed(1);
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
   const el = document.createElement('div');
@@ -113,9 +118,9 @@ function buildSitePopup(site: Site): HTMLElement {
     <div class="mt-popup-row"><span>Power</span><span>${t.tx_power} W</span></div>
     <div class="mt-popup-row"><span>Antenna height</span><span>${t.tx_height} m</span></div>
     <div class="mt-popup-row"><span>Plot radius</span><span>${site.params.simulation.simulation_extent} km</span></div>
-    <div class="mt-popup-row"><span>Coverage (≥ ${s.thresholdDbm} dBm)</span><span>${km2} km²</span></div>
-    <div class="mt-popup-row"><span>Max usable range</span><span>${s.maxRangeKm.toFixed(1)} km</span></div>
-    <div class="mt-popup-row"><span>Disk covered</span><span>${Math.round(s.coveredFraction * 100)}%</span></div>
+    <div class="mt-popup-row"><span>Coverage (≥ ${s.thresholdDbm} dBm)</span><span>${areaKmMi(s.areaKm2)}</span></div>
+    <div class="mt-popup-row"><span>Max usable range</span><span>${kmMi(s.maxRangeKm)}</span></div>
+    <div class="mt-popup-row"><span>Share of the plot covered</span><span>${Math.round(s.coveredFraction * 100)}%</span></div>
     <div class="mt-popup-export">
       <span>Export</span>
       <button type="button" data-fmt="geojson">GeoJSON</button>
@@ -173,7 +178,7 @@ function buildCoverageRequest(p: SplatParams): CoverageRequest {
 function defaultParams(): SplatParams {
   return {
     transmitter: {
-      name: randanimalSync(),
+      name: autoName,
       // No default place: the user picks the site (search, locate or tap).
       tx_lat: 0,
       tx_lon: 0,
@@ -262,6 +267,14 @@ const useStore = defineStore('store', {
       siteChosen: false,
       /** Shown under Run Simulation when there is nothing to run yet. */
       runHint: '' as string,
+      /** Short message over the map; clears itself. */
+      notice: '' as string,
+      /** Set when the map cannot be drawn at all (no WebGL). */
+      mapError: '' as string,
+      /** True while an unplotted pin is on the map. */
+      hasDraft: false,
+      /** What the last run found, for the card over the map on phones. */
+      lastResult: null as { name: string; text: string; note: string } | null,
       /** App hand-off: run coverage as soon as the map is ready (#cfg/?run=1).
        * Captured at store creation, before consumeSharedLink() clears the URL. */
       autoRun: sharedRunRequested(),
@@ -281,6 +294,27 @@ const useStore = defineStore('store', {
       this.splatParams.transmitter.tx_lat = lat
       this.splatParams.transmitter.tx_lon = lon
     },
+    showNotice(text: string, ms = 7000) {
+      this.notice = text;
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => {
+        this.notice = '';
+      }, ms);
+    },
+    /** Name the site after the place just picked, unless the user named it. */
+    suggestName(label?: string) {
+      const t = this.splatParams.transmitter;
+      if (t.name && t.name !== autoName) return;
+      autoName = label?.split(',')[0].trim() || `Site ${this.localSites.length + 1}`;
+      t.name = autoName;
+    },
+    /** True when a site is on the map; otherwise says what to do first. */
+    needSite(): boolean {
+      if (this.siteChosen) return false;
+      this.runHint = 'Pick your site first: search for a place, use your location, or tap Place on map.';
+      this.showNotice(this.runHint);
+      return true;
+    },
     /** Place or move the draggable draft transmitter marker. */
     setDraftMarker(lat: number, lon: number) {
       if (!map) return;
@@ -293,6 +327,8 @@ const useStore = defineStore('store', {
         }
       }
       this.runHint = '';
+      this.hasDraft = true;
+      this.lastResult = null;
       if (currentMarker) {
         currentMarker.setLngLat([lon, lat]);
         return;
@@ -314,6 +350,7 @@ const useStore = defineStore('store', {
     clearDraftMarker() {
       currentMarker?.remove();
       currentMarker = undefined;
+      this.hasDraft = false;
     },
     /** Arm (or disarm) click-to-place mode: crosshair + Esc to cancel. */
     beginPlaceOnMap() {
@@ -328,6 +365,7 @@ const useStore = defineStore('store', {
         const lng = ((((e.lngLat.lng + 180) % 360) + 360) % 360) - 180;
         this.setTxCoords(Number(e.lngLat.lat.toFixed(6)), Number(lng.toFixed(6)));
         this.setDraftMarker(e.lngLat.lat, lng);
+        this.suggestName();
         this.cancelPlaceOnMap();
       };
       map.on('click', placeClickHandler);
@@ -357,6 +395,7 @@ const useStore = defineStore('store', {
         this.cancelPlaceTarget();
         return;
       }
+      if (this.needSite()) return;
       this.cancelPlaceOnMap(); // never arm both at once
       this.linkState = 'placing';
       map.getCanvas().style.cursor = 'crosshair';
@@ -395,8 +434,12 @@ const useStore = defineStore('store', {
       linkAbort?.abort();
       linkAbort = new AbortController();
       const signal = linkAbort.signal;
+      this.linkError = checkParams(this.splatParams) ?? '';
+      if (this.linkError) {
+        this.linkState = 'error';
+        return;
+      }
       this.linkState = 'computing';
-      this.linkError = '';
       try {
         const request = buildCoverageRequest(this.splatParams);
         // The engine region is a disk around the TX; widen the radius so it
@@ -426,7 +469,7 @@ const useStore = defineStore('store', {
         this.drawLink(); // recolor the line by viability
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return;
-        this.linkError = error instanceof Error ? error.message : String(error);
+        this.linkError = friendlyError(error);
         this.linkState = 'error';
       }
     },
@@ -513,7 +556,7 @@ const useStore = defineStore('store', {
     /* ---- Find highpoint (#39) ---- */
     /** Move the transmitter to the highest terrain within radiusKm of it. */
     async findHighpoint(radiusKm = 1) {
-      if (this.highpointBusy) return;
+      if (this.highpointBusy || this.needSite()) return;
       this.highpointBusy = true;
       this.highpointMessage = '';
       const ac = new AbortController();
@@ -537,8 +580,7 @@ const useStore = defineStore('store', {
           this.highpointMessage = `Moved ${Math.round(movedM)} m to a ${Math.round(hp.elevationM)} m high point.`;
         }
       } catch (error) {
-        this.highpointMessage =
-          error instanceof Error ? error.message : String(error);
+        this.highpointMessage = friendlyError(error);
       } finally {
         this.highpointBusy = false;
       }
@@ -551,6 +593,7 @@ const useStore = defineStore('store', {
       try {
         await navigator.clipboard.writeText(url);
         this.shareCopied = true;
+        this.showNotice('Link copied. It includes the exact location of the site.');
         setTimeout(() => {
           this.shareCopied = false;
         }, 2000);
@@ -783,7 +826,8 @@ const useStore = defineStore('store', {
     },
     initMap() {
       this.siteChosen = initialSiteChosen(this.splatParams);
-      map = new maplibregl.Map({
+      try {
+        map = new maplibregl.Map({
         container: 'map',
         // Start from an empty style and add the basemap in place (see
         // src/map/styles.ts for why setStyle-based switching is avoided).
@@ -797,20 +841,27 @@ const useStore = defineStore('store', {
         // Default attribution disabled; added explicitly below at bottom-left
         // (the right sidebar would otherwise cover a bottom-right control).
         attributionControl: false,
-      });
+        });
+      } catch (err) {
+        console.error('Map failed to start:', err);
+        this.mapError =
+          'The map cannot be drawn because this browser has no working 3D graphics (WebGL). Turn on hardware acceleration in the browser settings, or try another browser or device.';
+        return;
+      }
 
       map.addControl(
-        new SearchControl((lat, lon) => {
+        new SearchControl((lat, lon, label) => {
           // Picking a search result drops the site pin there too.
           if (this.simulationState === 'running') return;
           if (this.placingMode) this.cancelPlaceOnMap();
           this.setTxCoords(Number(lat.toFixed(6)), Number(lon.toFixed(6)));
           this.setDraftMarker(lat, lon);
+          this.suggestName(label);
         }),
         'top-left'
       );
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
-      map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+      map.addControl(new maplibregl.ScaleControl({ maxWidth: 40, unit: navigator.language === 'en-US' ? 'imperial' : 'metric' }), 'bottom-left');
       map.addControl(
         (() => {
           const geo = new maplibregl.GeolocateControl({
@@ -823,7 +874,11 @@ const useStore = defineStore('store', {
             const { latitude, longitude } = pos.coords;
             this.setTxCoords(Number(latitude.toFixed(6)), Number(longitude.toFixed(6)));
             this.setDraftMarker(latitude, longitude);
+            this.suggestName();
           });
+          geo.on('error', () =>
+            this.showNotice('Your location is not available. Allow location for this site in your browser, or search for a place instead.')
+          );
           return geo;
         })(),
         'bottom-left'
@@ -835,7 +890,7 @@ const useStore = defineStore('store', {
         new BasemapControl(Object.keys(BASEMAPS), DEFAULT_BASEMAP, (name) => {
           // Swap the basemap raster source/layers in place (keeps overlays,
           // markers, and the GL context intact).
-          if (map) void applyBasemap(map, name);
+          if (map) void this.loadBasemap(name);
         }),
         'bottom-left'
       );
@@ -858,7 +913,15 @@ const useStore = defineStore('store', {
       // style is ready.
       map.on('load', () => {
         if (!map) return;
-        void applyBasemap(map, DEFAULT_BASEMAP);
+        void this.loadBasemap(DEFAULT_BASEMAP);
+        // Get the engine now, while the page and its files are the same version.
+        setTimeout(() => {
+          void getEngine()
+            .then((e) => e.warmUp())
+            .catch(() => {
+              engine = undefined;
+            });
+        }, 1500);
         this.syncOverlays();
         // App hand-off (#cfg/?run=1): compute coverage once the map is ready, so
         // the resulting overlay and site marker have somewhere to attach.
@@ -928,6 +991,24 @@ const useStore = defineStore('store', {
       // Site markers survive in-session navigation.
       for (const marker of siteMarkers.values()) marker.addTo(map);
     },
+    /** Show a basemap; when the free tile service fails, say so and retry once. */
+    async loadBasemap(name: string, retry = true) {
+      if (!map || (await applyBasemap(map, name))) return;
+      this.showNotice('The background map did not load. Coverage still works without it.');
+      if (retry) setTimeout(() => void this.loadBasemap(name, false), 10000);
+    },
+    /** Frame the covered area, clear of the header, search box and panel. */
+    fitCoverage(lat: number, lon: number, rangeKm: number) {
+      if (!map) return;
+      const r = Math.max(rangeKm * 1.08, 2);
+      const dLat = r / 111.32;
+      const dLon = dLat / Math.max(0.1, Math.cos((lat * Math.PI) / 180));
+      const wide = window.matchMedia('(min-width: 1024px)').matches;
+      map.fitBounds(
+        [[lon - dLon, lat - dLat], [lon + dLon, lat + dLat]],
+        { padding: wide ? { top: 80, bottom: 40, left: 70, right: 420 } : { top: 125, bottom: 300, left: 20, right: 20 }, duration: 900 }
+      );
+    },
     focusSite(index: number) {
       const site = this.localSites[index];
       if (!site || !map) return;
@@ -943,13 +1024,14 @@ const useStore = defineStore('store', {
       if (this.simulationState === 'running') {
         return;
       }
-      if (!this.siteChosen) {
-        this.runHint = 'Pick your site first: search for a place, use your location, or tap Place on map.';
+      if (this.needSite()) return;
+      this.lastResult = null;
+      this.errorMessage = checkParams(this.splatParams) ?? '';
+      if (this.errorMessage) {
+        this.simulationState = 'failed';
         return;
       }
-      console.log('Simulation running...');
       this.simulationState = 'running';
-      this.errorMessage = '';
       this.progress = { phase: 'terrain', completed: 0, total: 1, fraction: 0 };
       abortController = new AbortController();
 
@@ -960,7 +1042,6 @@ const useStore = defineStore('store', {
         // consumed meters as feet; toEngineParams can replicate that with
         // legacyTxHeightAsFeet for comparisons.)
         const params = toEngineParams(request);
-        console.log('Coverage request:', request);
 
         const result = await (await getEngine()).run(params, {
           terrain: getTerrain(),
@@ -976,6 +1057,10 @@ const useStore = defineStore('store', {
 
         const cropped = cropToRadius(result, request.lat, request.lon, request.radius);
         const siteParams = cloneObject(this.splatParams);
+        siteParams.transmitter.name = uniqueName(
+          siteParams.transmitter.name,
+          this.localSites.map((s) => s.params.transmitter.name)
+        );
         const id = crypto.randomUUID();
         const stats = coverageStats(
           cropped,
@@ -984,7 +1069,24 @@ const useStore = defineStore('store', {
           siteParams.receiver.rx_sensitivity
         );
         const site: Site = { params: siteParams, id, result: cropped, visible: true, stats };
+        const note = statsNote(stats, request.radius / 1000, result.stats.pagesWithData);
+        site.note = note;
+        // Same spot, new settings: hide the earlier plot so the two are not
+        // painted on top of each other. The list can bring it back.
+        const earlier = this.localSites.filter(
+          (s) =>
+            s.visible &&
+            Number(s.params.transmitter.tx_lat) === Number(request.lat) &&
+            Number(s.params.transmitter.tx_lon) === Number(request.lon)
+        );
+        for (const s of earlier) {
+          s.visible = false;
+          const el = siteMarkers.get(s.id)?.getElement();
+          if (el) el.style.display = 'none';
+        }
         this.localSites.push(site);
+        if (earlier.length)
+          this.showNotice('Your earlier run at this spot is hidden. Turn it back on under Simulated sites to compare.');
 
         // The draft pin becomes a persistent, labeled site marker.
         this.cancelPlaceOnMap();
@@ -1001,18 +1103,23 @@ const useStore = defineStore('store', {
 
         this.syncOverlays();
         this.simulationState = 'completed';
+        this.lastResult = { name: siteParams.transmitter.name, text: statsText(stats), note };
+        this.fitCoverage(request.lat, request.lon, stats.maxRangeKm || request.radius / 4000);
         // Headless/native hand-off (Android WebView): push the styled GeoJSON to
-        // the injected bridge, before the name is randomized below, so it carries
-        // the source site's name. No-op in a normal browser.
+        // the injected bridge. No-op in a normal browser.
         postCoverageToBridge(site);
-        this.splatParams.transmitter.name = randanimalSync();
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') {
           console.log('Simulation cancelled');
           this.simulationState = 'idle';
         } else {
           console.error('Simulation error:', error);
-          this.errorMessage = error instanceof Error ? error.message : String(error);
+          this.errorMessage = friendlyError(error);
+          // A crashed worker stays crashed: start the next try with new ones.
+          if (!(error instanceof TerrainError)) {
+            engine?.dispose();
+            engine = undefined;
+          }
           this.simulationState = 'failed';
         }
       } finally {

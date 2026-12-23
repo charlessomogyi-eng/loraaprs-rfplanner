@@ -94,7 +94,7 @@ function removeBasemap(map: import('maplibre-gl').Map): void {
  * basemap source/layers and add the requested one BELOW everything else
  * (beforeId = the lowest non-basemap layer) so coverage overlays stay on top.
  */
-export async function applyBasemap(map: import('maplibre-gl').Map, name: string): Promise<void> {
+export async function applyBasemap(map: import('maplibre-gl').Map, name: string): Promise<boolean> {
   const myGen = ++generation;
   const url = BASEMAPS[name] ?? BASEMAPS[DEFAULT_BASEMAP];
   let style: StyleSpecification;
@@ -102,9 +102,9 @@ export async function applyBasemap(map: import('maplibre-gl').Map, name: string)
     style = await loadStyle(url);
   } catch (err) {
     console.warn('Basemap failed to load:', err);
-    return; // keep whatever basemap is showing
+    return false; // keep whatever basemap is showing
   }
-  if (myGen !== generation) return; // a newer switch won
+  if (myGen !== generation) return true; // a newer switch won
 
   removeBasemap(map);
   if (typeof style.glyphs === 'string') map.setGlyphs(style.glyphs);
@@ -114,4 +114,5 @@ export async function applyBasemap(map: import('maplibre-gl').Map, name: string)
   const { sources, layers } = prefixedBasemap(style);
   for (const [id, src] of Object.entries(sources)) map.addSource(id, src);
   for (const layer of layers) map.addLayer(layer, beforeId);
+  return true;
 }

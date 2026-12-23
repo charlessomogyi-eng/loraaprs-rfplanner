@@ -12,7 +12,7 @@
         :class="store.linkState === 'placing' ? 'mt-btn-secondary' : 'mt-btn-primary'"
         @click="store.beginPlaceTarget()"
       >
-        {{ store.linkState === 'placing' ? 'Click the map…' : store.linkTarget ? 'Move target' : 'Pick target on map' }}
+        {{ store.linkState === 'placing' ? 'Tap the map…' : store.linkTarget ? 'Move target' : 'Pick target on map' }}
       </button>
       <button v-if="store.linkTarget" type="button" class="mt-btn mt-btn-secondary mt-btn-sm" @click="store.clearLink()">
         Clear
@@ -49,7 +49,7 @@
       </div>
 
       <dl class="mt-link-stats mt-2">
-        <div><dt>Distance</dt><dd>{{ fmt(store.linkAnalysis.distanceKm, 2) }} km</dd></div>
+        <div><dt>Distance</dt><dd>{{ kmMi(store.linkAnalysis.distanceKm) }}</dd></div>
         <div><dt>Received</dt><dd>{{ fmt(store.linkAnalysis.rxDbm, 1) }} dBm</dd></div>
         <div><dt>Margin</dt><dd :class="store.linkAnalysis.marginDb >= 0 ? 'mt-pos' : 'mt-neg'">{{ store.linkAnalysis.marginDb >= 0 ? '+' : '' }}{{ fmt(store.linkAnalysis.marginDb, 1) }} dB</dd></div>
         <div><dt>Line of sight</dt><dd :class="store.linkAnalysis.losClear ? 'mt-pos' : 'mt-neg'">{{ store.linkAnalysis.losClear ? 'Clear' : 'Blocked' }}</dd></div>
@@ -79,6 +79,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { useStore } from '../store.ts';
+import { kmMi } from '../format.ts';
 
 const store = useStore();
 

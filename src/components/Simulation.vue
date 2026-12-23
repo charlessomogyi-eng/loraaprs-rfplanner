@@ -11,7 +11,7 @@
         <input v-model="simulation.time_fraction" type="number" class="mt-input" id="time_fraction" min="1" max="100" step="0.1" />
       </div>
       <div class="col-span-2">
-        <label for="simulation_extent" class="mt-label">Max Range (km)</label>
+        <label for="simulation_extent" class="mt-label">Max Range (km) <span class="font-normal">{{ milesHint(simulation.simulation_extent) }}</span></label>
         <input v-model="simulation.simulation_extent" type="number" class="mt-input" id="simulation_extent" min="1" :max="simulation.high_resolution ? 70 : 150" step="1" />
       </div>
     </div>
@@ -30,5 +30,6 @@
 
 <script setup lang="ts">
 import { useStore } from '../store.ts';
+import { milesHint } from '../format.ts';
 const simulation = useStore().splatParams.simulation;
 </script>

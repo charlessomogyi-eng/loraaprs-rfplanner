@@ -20,7 +20,7 @@
           <option value="">Custom / manual</option>
           <option v-for="(p, i) in ROLE_PRESETS" :key="i" :value="i">{{ p.label }}</option>
         </select>
-        <p class="mt-hint mt-1">Fills heights, antennas and feedline loss, and resets 433.775 MHz and -137 dBm. It does not move the pin.</p>
+        <p class="mt-hint mt-1">Fills heights, antennas and feedline loss, and nothing else. It does not move the pin or change the frequency.</p>
       </div>
       <div class="col-span-2">
         <label for="board" class="mt-label">Transmitting board</label>
@@ -36,16 +36,17 @@
       </div>
       <div>
         <label for="tx_freq" class="mt-label">Frequency (MHz)</label>
-        <input v-model="transmitter.tx_freq" type="number" class="mt-input" id="tx_freq" min="20" max="20000" step="0.001" title="Frequency in MHz. LoRa APRS is 433.775." />
+        <input v-model="transmitter.tx_freq" type="number" class="mt-input" id="tx_freq" min="20" max="20000" step="0.0001" title="Frequency in MHz." />
       </div>
       <div>
-        <label for="tx_height" class="mt-label">Antenna height AGL (m)</label>
+        <label for="tx_height" class="mt-label">Height (m) <span class="font-normal">{{ feetHint(transmitter.tx_height) }}</span></label>
         <input v-model="transmitter.tx_height" type="number" class="mt-input" id="tx_height" min="1.0" step="0.1" title="Site antenna height above ground in meters (>= 1.0)." />
       </div>
       <div>
         <label for="tx_gain" class="mt-label">Antenna gain (dBi)</label>
         <input v-model="transmitter.tx_gain" type="number" class="mt-input" id="tx_gain" min="0" step="0.1" title="Site antenna gain in dBi, for example 3 or 7." />
       </div>
+      <p class="mt-hint col-span-2">Heights are above the ground, not sea level. 433.775 MHz is common in the US and much of Europe; the UK uses 439.9125. Use your local one.</p>
     </div>
     <div class="mt-3 flex gap-2">
       <button
@@ -55,7 +56,7 @@
         class="mt-btn mt-btn-sm flex-1 whitespace-nowrap"
         :class="store.placingMode ? 'mt-btn-secondary' : 'mt-btn-primary'"
       >
-        {{ store.placingMode ? 'Click the map…' : 'Place on map' }}
+        {{ store.placingMode ? 'Tap the map…' : 'Place on map' }}
       </button>
       <button @click="centerMapOnTransmitter" type="button" class="mt-btn mt-btn-secondary mt-btn-sm flex-1 whitespace-nowrap">
         Center on site
@@ -85,7 +86,8 @@
 <script setup lang="ts">
 import { useStore } from '../store.ts';
 import { onMounted, watch, ref, computed } from 'vue';
-import { BOARDS, ROLE_PRESETS, LORA_APRS_FREQ_MHZ, LORA_APRS_SENSITIVITY_DBM, wattsToDbm } from '../presets';
+import { BOARDS, ROLE_PRESETS, wattsToDbm } from '../presets';
+import { feetHint } from '../format';
 const store = useStore();
 const transmitter = store.splatParams.transmitter;
 
@@ -107,8 +109,8 @@ function applyBoard() {
   if (d) transmitter.tx_power = d.tx_power;
 }
 
-// Role preset: heights, gains and feedline loss for both ends, plus the
-// LoRa APRS frequency and sensitivity.
+// Role preset: heights, gains and feedline loss for both ends. Frequency and
+// sensitivity stay as they are, because they differ by region.
 const presetIndex = ROLE_PRESETS.findIndex(
   (p) =>
     p.tx_height === Number(transmitter.tx_height) &&
@@ -124,11 +126,9 @@ function applyPreset() {
   if (!p) return;
   transmitter.tx_height = p.tx_height;
   transmitter.tx_gain = p.tx_gain;
-  transmitter.tx_freq = LORA_APRS_FREQ_MHZ;
   receiver.rx_height = p.rx_height;
   receiver.rx_gain = p.rx_gain;
   receiver.rx_loss = p.rx_loss;
-  receiver.rx_sensitivity = LORA_APRS_SENSITIVITY_DBM;
 }
 
 // If a value is hand-edited away from the chosen board or preset, fall back
@@ -153,6 +153,7 @@ watch(
 );
 
 const centerMapOnTransmitter = () => {
+  if (store.needSite()) return;
   if (!isNaN(transmitter.tx_lat) && !isNaN(transmitter.tx_lon)) {
     store.getMap()?.flyTo({ center: [transmitter.tx_lon, transmitter.tx_lat] });
   } else {

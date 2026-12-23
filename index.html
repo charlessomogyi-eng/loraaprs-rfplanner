@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Plan LoRa APRS coverage at 433.775 MHz over real terrain. Free and open source. Runs entirely in your browser." />
+    <meta name="description" content="Plan LoRa APRS coverage over real terrain. Free and open source. Runs entirely in your browser." />
     <meta name="theme-color" content="#131211" />
 
     <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -15,20 +15,25 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="LoRa APRS RF Planner" />
     <meta property="og:title" content="LoRa APRS RF Planner" />
-    <meta property="og:description" content="Plan LoRa APRS coverage at 433.775 MHz over real terrain. Free and open source. Runs entirely in your browser." />
+    <meta property="og:description" content="Plan LoRa APRS coverage over real terrain. Free and open source. Runs entirely in your browser." />
     <meta property="og:url" content="https://loraaprs.io/rfplanner/" />
     <meta property="og:image" content="https://loraaprs.io/rfplanner/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="LoRa APRS RF Planner" />
-    <meta name="twitter:description" content="Plan LoRa APRS coverage at 433.775 MHz over real terrain. Free and open source. Runs entirely in your browser." />
+    <meta name="twitter:description" content="Plan LoRa APRS coverage over real terrain. Free and open source. Runs entirely in your browser." />
     <meta name="twitter:image" content="https://loraaprs.io/rfplanner/og-image.png" />
 
     <title>RF Planner · loraaprs.io</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <p style="margin: 30vh auto 0; max-width: 22rem; padding: 0 1rem; text-align: center; font: 16px/1.5 system-ui, sans-serif; color: #b8b0a4">
+        Loading the planner. If nothing happens, reload the page or try a current version of Chrome, Firefox or Safari.
+      </p>
+      <noscript><p style="text-align: center; color: #f2e9dc">The planner needs JavaScript turned on.</p></noscript>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

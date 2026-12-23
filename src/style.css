@@ -85,6 +85,7 @@ body {
   position: absolute;
   inset: 0;
   height: 100vh;
+  height: 100dvh; /* phones: end above the browser's own bottom bar */
   margin: 0;
   padding: 0;
   background: var(--mt-surface-container-lowest);
@@ -338,6 +339,61 @@ body {
 
 .mt-place-cancel:hover {
   background: var(--mt-outline-variant);
+}
+
+/* ---------- Map: notices, and the phone run bar ---------- */
+
+.mt-notice {
+  position: fixed;
+  top: 122px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1150;
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 2rem));
+  background: var(--mt-surface-container-high);
+  color: var(--mt-on-surface);
+  border: 1px solid var(--mt-primary);
+  border-radius: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+/* Right of the map buttons and above the legend, clear of both. */
+.mt-mapbar {
+  position: fixed;
+  right: 12px;
+  bottom: 106px;
+  left: 56px;
+  z-index: 510;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.mt-mapbar > * {
+  pointer-events: auto;
+}
+
+.mt-mapbar > .justify-end {
+  pointer-events: none;
+}
+
+.mt-mapbar button {
+  pointer-events: auto;
+}
+
+.mt-mapcard {
+  background: var(--mt-surface-container);
+  color: var(--mt-on-surface-variant);
+  border: 1px solid var(--mt-outline-variant);
+  border-radius: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
 
 /* ---------- Map: markers ---------- */
