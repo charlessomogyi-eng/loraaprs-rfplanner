@@ -4,7 +4,7 @@ A free, open-source coverage planner for LoRa APRS (433.775 MHz by default, any 
 
 Live at **https://loraaprs.io/rfplanner/** (part of [loraaprs.io](https://loraaprs.io)).
 
-Everything runs in your browser: terrain is downloaded straight from AWS Open Data, and the propagation model runs locally in WebAssembly. There is no server, no account and no API key.
+Everything runs in your browser: terrain is downloaded straight from AWS Open Data, and the propagation model runs locally in WebAssembly. There is no account and no API key. The only thing fetched from our own server is the optional list of known LoRa APRS nodes, when you turn it on.
 
 ## Based on the Meshtastic Site Planner
 

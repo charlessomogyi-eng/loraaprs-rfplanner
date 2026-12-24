@@ -106,6 +106,12 @@
         <p class="font-semibold text-ink">A model, not a guarantee.</p>
         <p class="mt-0.5 text-ink-muted">This predicts coverage from terrain only. Trees, buildings and local noise are not modeled, so real coverage is usually smaller. The <a href="https://loraaprs.io/wardriver/" class="text-primary">LoRa APRS Wardriver</a>, in beta, shows what actually gets heard when you drive the area.</p>
       </div>
+      <label class="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface/40 px-4 py-2 text-[0.9375rem] font-semibold text-ink">
+        <input type="checkbox" class="size-5" :checked="store.showNodes" @change="store.toggleNodes(($event.target as HTMLInputElement).checked)" />
+        <span class="flex-1">Show known LoRa nodes on map</span>
+        <span v-if="store.nodesLoading" class="mt-spinner" role="status" aria-label="Loading"></span>
+      </label>
+      <p v-if="store.showNodes" class="mt-hint">LoRa APRS iGates (blue) and digipeaters (purple) heard in the last 7 days, where they say they are. Tap one to test a link from your site.</p>
       <Section title="Site (iGate or digipeater)" :default-open="true"><Transmitter /></Section>
       <Section title="Tracker and radio" :default-open="true"><Receiver /></Section>
       <Section title="Environment"><Environment /></Section>

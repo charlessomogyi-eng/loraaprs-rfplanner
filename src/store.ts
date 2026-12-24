@@ -7,6 +7,7 @@ import { draftPinElement, sitePinElement, targetPinElement } from './layers.ts';
 import { BASEMAPS, DEFAULT_BASEMAP, applyBasemap, emptyStyle } from './map/styles.ts';
 import { BasemapControl, ExportControl, MeasureControl } from './map/controls.ts';
 import { SearchControl } from './map/search.ts';
+import { NODES_URL, NODE_LAYER, drawNodes, parseNodes, popupElement, removeNodes, type LoraNode } from './map/nodes.ts';
 import { coverageImage, cropToRadius } from './map/overlay.ts';
 import { coverageContours } from './map/contours.ts';
 import { canShareFiles, exportGeoJSON, exportKml, exportPngWorldFile, postCoverageToBridge, shareGeoJSON } from './map/export.ts';
@@ -252,6 +253,9 @@ const useStore = defineStore('store', {
       placingMode: false,
       /** Live, global render style for every coverage overlay. */
       overlayStyle: 'heatmap' as 'heatmap' | 'contours',
+      /** Known LoRa nodes layer. */
+      showNodes: false,
+      nodesLoading: false,
       /** Point-to-point link mode (#14). */
       linkTarget: null as { lat: number; lon: number } | null,
       linkAnalysis: null as LinkAnalysis | null,
@@ -385,6 +389,53 @@ const useStore = defineStore('store', {
         window.removeEventListener('keydown', placeEscHandler);
         placeEscHandler = undefined;
       }
+    },
+
+    /* ---- Known LoRa nodes on the map ---- */
+    async toggleNodes(on: boolean) {
+      this.showNodes = on;
+      if (!map) return;
+      if (!on) {
+        removeNodes(map);
+        return;
+      }
+      this.nodesLoading = true;
+      let nodes: LoraNode[];
+      try {
+        const res = await fetch(NODES_URL, { signal: AbortSignal.timeout(15000) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        nodes = parseNodes(await res.json());
+      } catch (error) {
+        console.error('Node list failed:', error);
+        this.showNodes = false;
+        this.showNotice('The list of known LoRa nodes could not be loaded. Try again later.');
+        return;
+      } finally {
+        this.nodesLoading = false;
+      }
+      if (!this.showNodes || !map) return;
+      if (!nodes.length) this.showNotice('No known LoRa nodes yet. Try again later.');
+      const draw = () => {
+        if (map && this.showNodes) drawNodes(map, nodes);
+      };
+      try {
+        draw();
+      } catch {
+        map.once('idle', draw);
+      }
+    },
+    async testLinkToNode(call: string, lat: number, lon: number) {
+      if (this.needSite()) return;
+      this.cancelPlaceTarget();
+      this.linkTarget = { lat, lon };
+      this.drawLink();
+      await this.computeLink();
+      const a = this.linkAnalysis;
+      if (this.linkState === 'done' && a && this.linkTarget?.lat === lat)
+        this.showNotice(
+          `${call}: ${a.marginDb >= 0 ? '+' : ''}${a.marginDb.toFixed(0)} dB margin, line of sight ${a.losClear ? 'clear' : 'blocked'}. Details under Point-to-point link.`,
+        );
+      else if (this.linkState === 'error') this.showNotice(this.linkError);
     },
 
     /* ---- Point-to-point link mode (#14) ---- */
@@ -934,8 +985,27 @@ const useStore = defineStore('store', {
       // Tap a contour band to read its signal level (vector-only). Querying
       // the live coverage fill layers each click keeps it correct as sites
       // are added/removed; ignored while placing a transmitter.
+      map.on('click', NODE_LAYER, (e) => {
+        if (!map || this.placingMode || this.measureMode || this.linkState === 'placing') return;
+        const f = e.features?.[0];
+        if (!f || f.geometry.type !== 'Point') return;
+        const [lon, lat] = f.geometry.coordinates;
+        const { call, type, last } = f.properties as { call: string; type: string; last: number };
+        const popup = new maplibregl.Popup({ closeButton: true, offset: 10 });
+        popup
+          .setLngLat([lon, lat])
+          .setDOMContent(
+            popupElement(call, type, last, () => {
+              popup.remove();
+              void this.testLinkToNode(call, lat, lon);
+            }),
+          )
+          .addTo(map);
+      });
+
       map.on('click', (e: maplibregl.MapMouseEvent) => {
         if (!map || this.placingMode || this.measureMode || this.overlayStyle !== 'contours') return;
+        if (map.getLayer(NODE_LAYER) && map.queryRenderedFeatures(e.point, { layers: [NODE_LAYER] }).length) return;
         const layerIds = this.localSites
           .map((s) => `coverage-${s.id}`)
           .filter((id) => map!.getLayer(id));
