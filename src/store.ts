@@ -7,7 +7,7 @@ import { draftPinElement, sitePinElement, targetPinElement } from './layers.ts';
 import { BASEMAPS, DEFAULT_BASEMAP, applyBasemap, emptyStyle } from './map/styles.ts';
 import { BasemapControl, ExportControl, MeasureControl } from './map/controls.ts';
 import { SearchControl } from './map/search.ts';
-import { NODES_URL, NODE_LAYER, drawNodes, parseNodes, popupElement, removeNodes, type LoraNode } from './map/nodes.ts';
+import { NODES_URL, drawNodes, nodeAt, parseNodes, popupElement, removeNodes, type LoraNode } from './map/nodes.ts';
 import { coverageImage, cropToRadius } from './map/overlay.ts';
 import { coverageContours } from './map/contours.ts';
 import { canShareFiles, exportGeoJSON, exportKml, exportPngWorldFile, postCoverageToBridge, shareGeoJSON } from './map/export.ts';
@@ -985,12 +985,11 @@ const useStore = defineStore('store', {
       // Tap a contour band to read its signal level (vector-only). Querying
       // the live coverage fill layers each click keeps it correct as sites
       // are added/removed; ignored while placing a transmitter.
-      map.on('click', NODE_LAYER, (e) => {
+      map.on('click', (e: maplibregl.MapMouseEvent) => {
         if (!map || this.placingMode || this.measureMode || this.linkState === 'placing') return;
-        const f = e.features?.[0];
-        if (!f || f.geometry.type !== 'Point') return;
-        const [lon, lat] = f.geometry.coordinates;
-        const { call, type, last } = f.properties as { call: string; type: string; last: number };
+        const node = nodeAt(map, e.point);
+        if (!node) return;
+        const { call, type, last, lat, lon } = node;
         const popup = new maplibregl.Popup({ closeButton: true, offset: 10 });
         popup
           .setLngLat([lon, lat])
@@ -1005,7 +1004,7 @@ const useStore = defineStore('store', {
 
       map.on('click', (e: maplibregl.MapMouseEvent) => {
         if (!map || this.placingMode || this.measureMode || this.overlayStyle !== 'contours') return;
-        if (map.getLayer(NODE_LAYER) && map.queryRenderedFeatures(e.point, { layers: [NODE_LAYER] }).length) return;
+        if (nodeAt(map, e.point)) return;
         const layerIds = this.localSites
           .map((s) => `coverage-${s.id}`)
           .filter((id) => map!.getLayer(id));

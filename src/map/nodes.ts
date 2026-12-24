@@ -96,4 +96,30 @@ export function drawNodes(map: maplibregl.Map, nodes: LoraNode[]) {
   }
 }
 
-export const NODE_LAYER = DOTS;
+const TAP_PX = 22; // a fingertip is much bigger than the dot
+
+/** The node nearest to a tap, if one (or its callsign) is within a fingertip of it. */
+export function nodeAt(map: maplibregl.Map, point: { x: number; y: number }): LoraNode | null {
+  const layers = [DOTS, LABELS].filter((id) => map.getLayer(id));
+  if (!layers.length) return null;
+  const hits = map.queryRenderedFeatures(
+    [
+      [point.x - TAP_PX, point.y - TAP_PX],
+      [point.x + TAP_PX, point.y + TAP_PX],
+    ],
+    { layers },
+  );
+  let best: LoraNode | null = null;
+  let bestPx = Infinity;
+  for (const f of hits) {
+    if (f.geometry.type !== 'Point') continue;
+    const [lon, lat] = f.geometry.coordinates;
+    const at = map.project([lon, lat]);
+    const px = Math.hypot(at.x - point.x, at.y - point.y);
+    if (px < bestPx) {
+      bestPx = px;
+      best = { ...(f.properties as Pick<LoraNode, 'call' | 'type' | 'last'>), lat, lon };
+    }
+  }
+  return best;
+}
