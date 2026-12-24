@@ -118,7 +118,7 @@ export function nodeAt(map: maplibregl.Map, point: { x: number; y: number }): Lo
     const px = Math.hypot(at.x - point.x, at.y - point.y);
     if (px < bestPx) {
       bestPx = px;
-      best = { ...(f.properties as Pick<LoraNode, 'call' | 'type' | 'last'>), lat, lon };
+      best = { ...(f.properties as Pick<LoraNode, 'call' | 'type' | 'last'>), lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)) };
     }
   }
   return best;

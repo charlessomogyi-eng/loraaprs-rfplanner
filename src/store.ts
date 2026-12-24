@@ -309,7 +309,9 @@ const useStore = defineStore('store', {
     suggestName(label?: string) {
       const t = this.splatParams.transmitter;
       if (t.name && t.name !== autoName) return;
-      autoName = label?.split(',')[0].trim() || `Site ${this.localSites.length + 1}`;
+      const place = label?.split(',')[0].trim();
+      // A search for coordinates has no place name: "40.4" would be a poor site name.
+      autoName = (place && !/^[-+]?[\d.]+$/.test(place) && place) || `Site ${this.localSites.length + 1}`;
       t.name = autoName;
     },
     /** True when a site is on the map; otherwise says what to do first. */
