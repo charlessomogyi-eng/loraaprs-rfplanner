@@ -42,6 +42,23 @@
           Dark gaps are hills blocking the signal.
         </li>
         <li>
+          <b>See known LoRa nodes.</b> In the settings, tick <b>Show known LoRa nodes on map</b> at the top. iGates are blue
+          and digipeaters purple, placed where each station says it is, which may be approximate.
+        </li>
+        <li>
+          <b>Test a link to a node.</b> Put your pin down first, then tap a node's dot and tap <b>Test link to this node</b>.
+          The details are in the settings under <b>Point-to-point link</b>.
+        </li>
+        <li>
+          <b>See coverage from a node.</b> In the settings, tap <b>Place on map</b>, tap the node's dot, then tap
+          <b>Run Simulation</b>. It uses your height, power and antenna settings, not that station's.
+        </li>
+        <li>
+          <b>Clear the map.</b> To remove coverage, go to <b>Simulated sites</b> at the bottom of the settings and tap the
+          <b>✕</b> beside the site (the eye only hides it). To remove the link line, open <b>Point-to-point link</b> and tap
+          <b>Clear</b>.
+        </li>
+        <li>
           <b>Compare and share.</b> Run more sites to compare them. Change a setting and run the same spot again to see the
           difference. Tap a site's pin for its numbers. <b>Share</b> copies a link that opens your coverage (it includes the site's exact location), and the download button saves the map as an image.
         </li>
