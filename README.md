@@ -2,7 +2,7 @@
 
 A free, open-source coverage planner for LoRa APRS (433.775 MHz by default, any frequency from 20 MHz to 20 GHz). Pick a spot for an iGate or digipeater, set the antenna height, gain, power and feedline loss, and see where a tracker at car or hand height should be able to work with it.
 
-Live at **https://loraaprs.io/rfplanner/** (part of [loraaprs.io](https://loraaprs.io)).
+Live at **https://loraaprs.io/rfplanner/** (part of [loraaprs.io](https://loraaprs.io)). How to use it: **https://loraaprs.io/rfplanner/guide/**.
 
 Everything runs in your browser: terrain is downloaded straight from AWS Open Data, and the propagation model runs locally in WebAssembly. There is no account and no API key. The only thing fetched from our own server is the optional list of known LoRa APRS nodes, when you turn it on.
 

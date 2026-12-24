@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to use the LoRa APRS RF Planner</title>
+<meta name="description" content="Step-by-step guide: coverage maps, link tests and repeater spots for LoRa APRS, using the free RF Planner at loraaprs.io.">
+<link rel="canonical" href="https://loraaprs.io/rfplanner/guide/">
+<link rel="icon" type="image/svg+xml" href="../icon.svg">
+<style>
+  body { margin:0; background:#131211; color:#d8d0c2; font:16px/1.6 system-ui, sans-serif; }
+  main { max-width:40rem; margin:0 auto; padding:1.25rem 1rem 3rem; }
+  h1, h2, b { color:#f1e8d8; }
+  h1 { font-size:1.5rem; line-height:1.3; }
+  h2 { font-size:1.15rem; margin:2rem 0 .5rem; }
+  a { color:#e08c1a; }
+  li { margin:.4rem 0; }
+  li::marker { color:#e08c1a; }
+</style>
+</head>
+<body>
+<main>
+<p><a href="../">&larr; Open the RF Planner</a> · <a href="https://loraaprs.io/">loraaprs.io</a></p>
+<h1>How to use the LoRa APRS RF Planner</h1>
+<p>A free planner that predicts LoRa APRS coverage over real terrain. It runs in your browser, with no account.</p>
+<p><b>A model, not a guarantee.</b> It does not know about trees, buildings or local noise, so real range is usually shorter. The <a href="https://loraaprs.io/wardriver/">LoRa APRS Wardriver</a>, in beta, is for checking it on the road.</p>
+<ul>
+  <li><a href="#coverage">See the coverage of a site</a></li>
+  <li><a href="#read">Read the map</a></li>
+  <li><a href="#nodes">See known LoRa nodes and test a link</a></li>
+  <li><a href="#repeaters">Find repeater spots between two places</a></li>
+  <li><a href="#fromnode">See coverage from a node</a></li>
+  <li><a href="#clear">Clear the map</a></li>
+  <li><a href="#share">Compare and share</a></li>
+</ul>
+<h2 id="coverage">See the coverage of a site</h2>
+<ol>
+  <li>Open the <a href="../">planner</a>. Type a town, address, coordinates or grid square (like FN20qi) in the search box and press Enter. An amber pin drops there. The target button at the bottom left uses your current location instead.</li>
+  <li>Put the pin exactly where the antenna is: drag it, or tap the <b>sliders</b> button at the top right, tap <b>Place on map</b>, then tap the map. <b>Snap to highest point</b> moves it to the highest ground nearby.</li>
+  <li>In the same settings panel, pick a <b>LoRa APRS preset</b>. Antenna height and gain matter most. The <b>radio board</b> only sets the power; leave it on <b>Not sure</b> if you do not know it.</li>
+  <li>Under <b>Tracker and radio</b>, set the height and antenna of the radio at the other end (a car tracker or a handheld).</li>
+  <li>Tap <b>Run Simulation</b>. On a phone the button is also on the map, at the bottom right. The first run downloads terrain, so it is slower.</li>
+</ol>
+<h2 id="read">Read the map</h2>
+<p>Color shows how far the signal is above the radio's sensitivity: yellow is strong, purple is barely there, and no color means no coverage is predicted. Dark gaps are hills blocking the signal.</p>
+<h2 id="nodes">See known LoRa nodes and test a link</h2>
+<p>Node locations are what each station reports. They may be approximate or hidden on purpose.</p>
+<ol>
+  <li>Put your pin down first.</li>
+  <li>Open the settings and tick <b>Show known LoRa nodes on map</b> at the top. iGates are blue and digipeaters purple.</li>
+  <li>Close the panel, tap a node's dot, then tap <b>Test link to this node</b>.</li>
+  <li>The details are in the settings under <b>Point-to-point link</b>. For a place that is not a node, open that section and tap <b>Pick target on map</b>.</li>
+</ol>
+<h2 id="repeaters">Find repeater spots between two places</h2>
+<p>It looks for one or two repeater places, up to 100 km (62 mi) end to end, and can take a minute or more. It gives every station your site's power and antenna gain. It knows terrain only: not trees, buildings, or who owns the land.</p>
+<ol>
+  <li>Put your pin on one end.</li>
+  <li>Tap a node's dot and tap <b>Find a repeater path</b>. For any other place, open the settings, open <b>Find repeater spots</b> and tap <b>Pick the other end on map</b>.</li>
+  <li>In that section, set <b>Other end height</b> and <b>Repeater height</b>. Heights matter most. Tap <b>Find repeater spots</b> to search, or to search again after a change.</li>
+  <li>Read the result: each hop shows its distance and how many dB it has to spare. Green is 10 dB or more, yellow is less. <b>Next option</b> shows another choice, when there is one.</li>
+</ol>
+<h2 id="fromnode">See coverage from a node</h2>
+<ol>
+  <li>Open the settings, tap <b>Place on map</b>, then tap the node's dot.</li>
+  <li>Tap <b>Run Simulation</b>. This uses your height, power and antenna settings, not that station's.</li>
+</ol>
+<h2 id="clear">Clear the map</h2>
+<ol>
+  <li>To remove coverage, go to <b>Simulated sites</b> at the bottom of the settings and tap the <b>✕</b> beside the site. The eye only hides it.</li>
+  <li>To remove the link line, open <b>Point-to-point link</b> and tap <b>Clear</b>.</li>
+</ol>
+<h2 id="share">Compare and share</h2>
+<ol>
+  <li>Run more sites to compare them. Change a setting and run the same spot again to see the difference. Tap a site's pin for its numbers.</li>
+  <li><b>Share</b>, at the top, copies a link that opens your coverage. The link includes the site's exact location, so think before posting it.</li>
+</ol>
+</main>
+</body>
+</html>

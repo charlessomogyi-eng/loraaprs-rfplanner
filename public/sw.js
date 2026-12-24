@@ -12,7 +12,7 @@
  * engine, and any already-fetched terrain work offline. Bump CACHE to evict.
  */
 
-const CACHE = 'loraaprs-rfplanner-v2';
+const CACHE = 'loraaprs-rfplanner-v3';
 // How long to wait for the network before opening the saved copy instead.
 const NAV_TIMEOUT_MS = 6000;
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './favicon.ico'];
@@ -39,6 +39,10 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   if (new URL(req.url).origin !== self.location.origin) return; // tiles/terrain -> network
+
+  // The guide is its own page. Leave it to the network, so it is never saved
+  // over the offline copy of the app.
+  if (new URL(req.url).pathname.includes('/guide')) return;
 
   if (req.mode === 'navigate') {
     event.respondWith(
