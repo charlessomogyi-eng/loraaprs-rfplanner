@@ -16,6 +16,7 @@ This project is not affiliated with or endorsed by Meshtastic.
 
 - It is a model, not a guarantee. Only terrain is modeled: trees, buildings and local noise are not, so real coverage is usually smaller.
 - The legend shows dB of margin above the receiver sensitivity (about -137 dBm for LoRa APRS at SF12 / 125 kHz). Near 0 dB is the edge; 10 dB or more is a solid link.
+- Find repeater spots: for two stations too far apart to hear each other, it looks for places where one or two repeaters could join them (up to 100 km end to end). It runs in your browser like everything else, and knows terrain only.
 - Spreading factor, bandwidth and coding rate only move the sensitivity cutoff. They do not change the path loss over terrain.
 - Checking predictions against reality is the job of the [Wardriver](https://loraaprs.io/wardriver/), which is now in beta.
 

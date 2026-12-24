@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { markRaw } from 'vue';
 // import { useLocalStorage } from '@vueuse/core';
 import maplibregl from 'maplibre-gl';
 import { type Site, type SplatParams } from './types.ts';
@@ -8,6 +9,7 @@ import { BASEMAPS, DEFAULT_BASEMAP, applyBasemap, emptyStyle } from './map/style
 import { BasemapControl, ExportControl, MeasureControl } from './map/controls.ts';
 import { SearchControl } from './map/search.ts';
 import { NODES_URL, drawNodes, nodeAt, parseNodes, popupElement, removeNodes, type LoraNode } from './map/nodes.ts';
+import { clearRelays, drawRelays } from './map/relay.ts';
 import { coverageImage, cropToRadius } from './map/overlay.ts';
 import { coverageContours } from './map/contours.ts';
 import { canShareFiles, exportGeoJSON, exportKml, exportPngWorldFile, postCoverageToBridge, shareGeoJSON } from './map/export.ts';
@@ -16,6 +18,7 @@ import type { CoverageProgress } from './engine/CoverageEngine.ts';
 import { LORA_APRS_FREQ_MHZ, LORA_APRS_SENSITIVITY_DBM } from './presets.ts';
 import { toEngineParams, type CoverageRequest, METERS_PER_FOOT, MAX_RADIUS_METERS } from './engine/params.ts';
 import { analyzeLink, type LinkAnalysis } from './engine/link.ts';
+import { findRelays, groundLookup, pageKeyOf, pathProblem, type Place, type RelayPlan } from './engine/relay.ts';
 import { loadParams, mergeParams, saveParams } from './persist.ts';
 import {
   decodeSharedHash,
@@ -47,6 +50,7 @@ let targetMarker: maplibregl.Marker | undefined;
 let linkEscHandler: ((e: KeyboardEvent) => void) | undefined;
 let linkClickHandler: ((e: maplibregl.MapMouseEvent) => void) | undefined;
 let linkAbort: AbortController | undefined;
+let relayAbort: AbortController | undefined;
 const LINK_LINE_ID = 'mt-p2p-link';
 // Measure/ruler tool (#15).
 let measureControl: MeasureControl | undefined;
@@ -262,6 +266,14 @@ const useStore = defineStore('store', {
       linkAzimuthDeg: 0,
       linkState: 'idle' as 'idle' | 'placing' | 'computing' | 'done' | 'error',
       linkError: '' as string,
+      /** Repeater finder: from the site pin to the link target. */
+      relayState: 'idle' as 'idle' | 'running' | 'done' | 'error',
+      relayStep: '' as string,
+      relayError: '' as string,
+      relayPlan: null as RelayPlan | null,
+      relayPick: 0,
+      farHeight: 8,
+      relayHeight: 8,
       /** Find-highpoint (#39) status. */
       highpointBusy: false,
       highpointMessage: '' as string,
@@ -324,6 +336,7 @@ const useStore = defineStore('store', {
     /** Place or move the draggable draft transmitter marker. */
     setDraftMarker(lat: number, lon: number) {
       if (!map) return;
+      this.clearRelay();
       if (!this.siteChosen) {
         this.siteChosen = true;
         try {
@@ -429,6 +442,7 @@ const useStore = defineStore('store', {
     async testLinkToNode(call: string, lat: number, lon: number) {
       if (this.needSite()) return;
       this.cancelPlaceTarget();
+      this.clearRelay();
       this.linkTarget = { lat, lon };
       this.drawLink();
       await this.computeLink();
@@ -438,6 +452,152 @@ const useStore = defineStore('store', {
           `${call}: ${a.marginDb >= 0 ? '+' : ''}${a.marginDb.toFixed(0)} dB margin, line of sight ${a.losClear ? 'clear' : 'blocked'}. Details under Point-to-point link.`,
         );
       else if (this.linkState === 'error') this.showNotice(this.linkError);
+    },
+
+    /* ---- Repeater finder: one or two repeaters between two stations ---- */
+    async findRelayPathToNode(lat: number, lon: number) {
+      if (this.needSite()) return;
+      this.cancelPlaceTarget();
+      linkAbort?.abort();
+      this.linkState = 'idle';
+      this.linkTarget = { lat, lon };
+      this.linkAnalysis = null; // it belonged to the old target
+      this.drawLink();
+      await this.findRelayPath();
+    },
+    async findRelayPath() {
+      if (this.needSite()) return;
+      this.clearRelay();
+      const fail = (text: string) => {
+        this.relayError = text;
+        this.relayState = 'error';
+        this.showNotice(text);
+      };
+      if (!this.linkTarget) return fail('Pick the other end first: tap Pick the other end on map, or tap a known node.');
+      if (this.simulationState === 'running') return fail('A simulation is running. Wait for it to finish, then try again.');
+      const problem = checkParams(this.splatParams);
+      if (problem) return fail(problem);
+      for (const [h, label] of [[this.farHeight, 'Other end height'], [this.relayHeight, 'Repeater height']] as const)
+        if (!(Number(h) >= 1 && Number(h) <= 1000)) return fail(`${label} must be between 1 and 1000 m.`);
+
+      const site = cloneObject(this.splatParams);
+      const a: Place = { lat: Number(site.transmitter.tx_lat), lon: Number(site.transmitter.tx_lon) };
+      const b: Place = { ...this.linkTarget };
+      const tooFar = pathProblem(haversineKm(a.lat, a.lon, b.lat, b.lon));
+      if (tooFar) return fail(tooFar);
+
+      relayAbort = new AbortController();
+      const signal = relayAbort.signal;
+      const relayHeight = Number(this.relayHeight);
+      const farHeight = Number(this.farHeight);
+      this.relayState = 'running';
+      this.relayStep = 'Starting';
+      const place = (w: 'a' | 'b' | Place) => (w === 'a' ? a : w === 'b' ? b : w);
+      const height = (w: 'a' | 'b' | Place) => (w === 'a' ? Number(site.transmitter.tx_height) : w === 'b' ? farHeight : relayHeight);
+      /** Fixed station to fixed station: the site's power and antenna at both ends. */
+      const engineParams = (from: 'a' | 'b' | Place, rxHeight: number, radiusKm: number) => {
+        const p = cloneObject(site);
+        const at = place(from);
+        p.transmitter.tx_lat = at.lat;
+        p.transmitter.tx_lon = at.lon;
+        p.transmitter.tx_height = height(from);
+        p.receiver.rx_height = rxHeight;
+        p.receiver.rx_gain = p.transmitter.tx_gain;
+        const request = buildCoverageRequest(p);
+        request.radius = radiusKm * 1000;
+        request.high_resolution = false;
+        return toEngineParams(request);
+      };
+      const sensitivity = Number(site.receiver.rx_sensitivity);
+      const pages = new Map<string, Int16Array | null>();
+      const service = getTerrain();
+      const watched = {
+        getPage: async (...args: Parameters<TerrainService['getPage']>) => {
+          const page = await service.getPage(...args);
+          pages.set(pageKeyOf(args[0]), page);
+          return page;
+        },
+      };
+      try {
+        const eng = await getEngine();
+        const plan = await findRelays(a, b, relayHeight, {
+          ground: groundLookup(pages),
+          onStep: (text) => {
+            if (!signal.aborted) this.relayStep = text;
+          },
+          cover: async (from, radiusKm) => {
+            const base = from === 'a' ? 'your site' : 'the other end';
+            const result = await eng.run(engineParams(from, relayHeight, radiusKm), {
+              terrain: watched,
+              signal,
+              onProgress: (p) => {
+                if (!signal.aborted)
+                  this.relayStep = p.phase === 'terrain' ? `Downloading terrain (${p.completed}/${p.total} tiles)` : `Predicting what ${base} reaches (${Math.round(p.fraction * 100)}%)`;
+              },
+            });
+            for (let i = 0; i < result.dbm.length; i++) result.dbm[i] -= sensitivity;
+            return result;
+          },
+          hop: async (from, to) => {
+            await new Promise((r) => setTimeout(r)); // let the page breathe between links
+            signal.throwIfAborted();
+            const p = place(from);
+            const q = place(to);
+            const rx = height(to);
+            const link = await eng.runLink(
+              engineParams(from, rx, haversineKm(p.lat, p.lon, q.lat, q.lon) * 1.2 + 2),
+              { lat: q.lat, lon: q.lon, altFeet: rx / METERS_PER_FOOT },
+              { terrain: watched, signal },
+            );
+            return link.dbm - sensitivity;
+          },
+        });
+        if (signal.aborted) return;
+        this.relayPlan = markRaw(plan);
+        this.relayPick = 0;
+        this.relayState = 'done';
+        this.drawRelay(a, b);
+      } catch (error) {
+        if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return;
+        console.error('Repeater finder failed:', error);
+        fail(friendlyError(error));
+      }
+    },
+    drawRelay(a: Place, b: Place) {
+      const plan = this.relayPlan;
+      if (!map || !plan) return;
+      const draw = () => {
+        if (map && this.relayPlan === plan) drawRelays(map, a, b, plan, plan.paths[this.relayPick]);
+      };
+      try {
+        draw();
+      } catch {
+        map.once('idle', draw);
+      }
+      const stops = [a, b, ...plan.paths.flatMap((p) => p.relays)];
+      const lats = stops.map((s) => s.lat);
+      const lons = stops.map((s) => s.lon);
+      const wide = window.matchMedia('(min-width: 1024px)').matches;
+      map.fitBounds(
+        [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+        { padding: wide ? { top: 100, bottom: 60, left: 80, right: 440 } : { top: 150, bottom: 320, left: 40, right: 40 }, duration: 900 },
+      );
+    },
+    nextRelayPath() {
+      const plan = this.relayPlan;
+      if (!plan?.paths.length || !this.linkTarget) return;
+      this.relayPick = (this.relayPick + 1) % plan.paths.length;
+      const t = this.splatParams.transmitter;
+      this.drawRelay({ lat: Number(t.tx_lat), lon: Number(t.tx_lon) }, this.linkTarget);
+    },
+    clearRelay() {
+      relayAbort?.abort();
+      relayAbort = undefined;
+      this.relayState = 'idle';
+      this.relayPlan = null;
+      this.relayPick = 0;
+      this.relayError = '';
+      if (map) clearRelays(map);
     },
 
     /* ---- Point-to-point link mode (#14) ---- */
@@ -478,6 +638,7 @@ const useStore = defineStore('store', {
     },
     /** Set or move the link target, then (re)compute the link. */
     setLinkTarget(lat: number, lon: number) {
+      this.clearRelay();
       this.linkTarget = { lat, lon };
       this.drawLink();
       void this.computeLink();
@@ -527,6 +688,7 @@ const useStore = defineStore('store', {
       }
     },
     clearLink() {
+      this.clearRelay();
       linkAbort?.abort();
       this.cancelPlaceTarget();
       this.linkTarget = null;
@@ -999,6 +1161,9 @@ const useStore = defineStore('store', {
             popupElement(call, type, last, () => {
               popup.remove();
               void this.testLinkToNode(call, lat, lon);
+            }, () => {
+              popup.remove();
+              void this.findRelayPathToNode(lat, lon);
             }),
           )
           .addTo(map);
@@ -1096,6 +1261,7 @@ const useStore = defineStore('store', {
         return;
       }
       if (this.needSite()) return;
+      if (this.relayState === 'running') this.clearRelay();
       this.lastResult = null;
       this.errorMessage = checkParams(this.splatParams) ?? '';
       if (this.errorMessage) {

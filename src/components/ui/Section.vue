@@ -33,7 +33,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-const props = defineProps<{ title: string; defaultOpen?: boolean }>();
+import { ref, watch } from 'vue';
+const props = defineProps<{ title: string; defaultOpen?: boolean; /** Unfolds the section when it turns true. */ reveal?: boolean }>();
 const open = ref(props.defaultOpen ?? false);
+watch(
+  () => props.reveal,
+  (now) => {
+    if (now) open.value = true;
+  }
+);
 </script>

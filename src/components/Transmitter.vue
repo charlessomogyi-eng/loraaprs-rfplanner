@@ -23,12 +23,12 @@
         <p class="mt-hint mt-1">Fills heights, antennas and feedline loss, and nothing else. It does not move the pin or change the frequency.</p>
       </div>
       <div class="col-span-2">
-        <label for="board" class="mt-label">Transmitting board</label>
+        <label for="board" class="mt-label">Radio board <span class="font-normal">(only sets the power)</span></label>
         <select v-model="selectedBoard" @change="applyBoard" class="mt-select" id="board" title="Fill the transmit power from a common LoRa APRS board.">
-          <option value="">Custom / manual</option>
+          <option value="">My own power (type it below)</option>
           <option v-for="(d, i) in BOARDS" :key="i" :value="i">{{ d.label }}</option>
         </select>
-        <p class="mt-hint mt-1">Path loss is the same in both directions, so use the power of the radio that transmits. For an iGate (receive only), that is the tracker. For a digipeater, the weaker radio sets the limit.</p>
+        <p class="mt-hint mt-1">The board makes no other difference. Path loss is the same in both directions, so use the power of the radio that transmits. For an iGate (receive only), that is the tracker. For a digipeater, the weaker radio sets the limit.</p>
       </div>
       <div>
         <label for="tx_power" class="mt-label">Power (W) <span class="font-normal">= {{ powerDbm }} dBm</span></label>

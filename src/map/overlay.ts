@@ -87,7 +87,9 @@ export interface CoverageImage {
 export function coverageImage(
   result: CoverageResult,
   display: DisplaySettings,
-  sensitivityDbm: number
+  sensitivityDbm: number,
+  /** One flat color for everything drawn, instead of the color scale. */
+  flat?: [number, number, number]
 ): CoverageImage {
   const { width, height, dbm, bounds } = result;
   const lut = colormapLut(display.color_scale);
@@ -106,9 +108,9 @@ export function coverageImage(
     if (t > 1) t = 1;
     const c = Math.round(t * 255) * 3;
     const o = i * 4;
-    srcRGBA[o] = lut[c];
-    srcRGBA[o + 1] = lut[c + 1];
-    srcRGBA[o + 2] = lut[c + 2];
+    srcRGBA[o] = flat ? flat[0] : lut[c];
+    srcRGBA[o + 1] = flat ? flat[1] : lut[c + 1];
+    srcRGBA[o + 2] = flat ? flat[2] : lut[c + 2];
     srcRGBA[o + 3] = alpha;
   }
 

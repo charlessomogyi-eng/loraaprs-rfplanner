@@ -614,6 +614,17 @@ body {
   border-left-color: var(--mt-surface-container-high);
 }
 
+.mt-relay {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border: 2px solid #0f1017;
+  border-radius: 9999px;
+  background: #67ea94;
+  color: #0f1017;
+  font-weight: 700;
+}
 .mt-popup {
   min-width: 180px;
 }

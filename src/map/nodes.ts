@@ -42,7 +42,7 @@ export function lastSeen(epochSeconds: number, nowMs = Date.now()): string {
 }
 
 /** Popup body. Built with DOM calls: callsigns come from the network and are never treated as HTML. */
-export function popupElement(call: string, type: string, last: number, onTest: () => void): HTMLElement {
+export function popupElement(call: string, type: string, last: number, onTest: () => void, onPath: () => void): HTMLElement {
   const box = document.createElement('div');
   box.className = 'mt-popup';
   const line = (text: string, cls = 'mt-popup-row') => {
@@ -54,13 +54,17 @@ export function popupElement(call: string, type: string, last: number, onTest: (
   };
   line(call).style.fontWeight = '700';
   line(`${type === 'digi' ? 'Digipeater' : 'iGate'}, seen ${lastSeen(last)}`);
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'mt-btn mt-btn-primary mt-btn-sm mt-2';
-  button.textContent = 'Test link to this node';
-  button.addEventListener('click', onTest);
-  box.appendChild(button);
+  const button = (text: string, look: string, onClick: () => void) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = `mt-btn ${look} mt-btn-sm mt-2 w-full`;
+    el.textContent = text;
+    el.addEventListener('click', onClick);
+    box.appendChild(el);
+  };
+  button('Test link to this node', 'mt-btn-primary', onTest);
   line('Uses the Tracker and radio height and gain for this end.', 'mt-hint mt-1').style.maxWidth = '14rem';
+  button('Find a repeater path', 'mt-btn-secondary', onPath);
   return box;
 }
 

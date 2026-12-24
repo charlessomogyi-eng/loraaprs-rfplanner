@@ -26,8 +26,8 @@
           <b>Snap to highest point</b> moves it to the highest ground nearby.
         </li>
         <li>
-          <b>Describe the site.</b> In the same panel, pick a <b>LoRa APRS preset</b> and the
-          <b>board</b> that transmits. Antenna height and gain matter most.
+          <b>Describe the site.</b> In the same panel, pick a <b>LoRa APRS preset</b>. Antenna height and gain matter most.
+          The <b>radio board</b> only sets the power; leave it on <b>Not sure</b> if you do not know it.
         </li>
         <li>
           <b>Describe the tracker.</b> Under <b>Tracker and radio</b>, set the height and antenna of the
@@ -48,6 +48,11 @@
         <li>
           <b>Test a link to a node.</b> Put your pin down first, then tap a node's dot and tap <b>Test link to this node</b>.
           The details are in the settings under <b>Point-to-point link</b>.
+        </li>
+        <li>
+          <b>Find repeater spots.</b> When a link is too weak, put your pin on one end, tap a node's dot and tap
+          <b>Find a repeater path</b>. For any other place, use <b>Find repeater spots</b> in the settings. It looks for one
+          or two places in between, up to 100 km (62 mi) end to end, and can take a minute or more. Set the antenna heights there, because they matter most.
         </li>
         <li>
           <b>See coverage from a node.</b> In the settings, tap <b>Place on map</b>, tap the node's dot, then tap

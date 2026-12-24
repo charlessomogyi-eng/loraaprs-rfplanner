@@ -81,6 +81,12 @@
         <b class="text-ink">{{ store.lastResult.name }}</b><br />{{ store.lastResult.text }}
         <span v-if="store.lastResult.note" class="mt-1 block text-primary">{{ store.lastResult.note }}</span>
       </div>
+      <div v-if="store.relayState === 'running'" class="mt-mapcard flex items-center gap-3" role="status">
+        <span class="mt-spinner" aria-hidden="true"></span>
+        <span class="flex-1">{{ store.relayStep }}</span>
+        <button type="button" class="mt-btn mt-btn-ghost mt-btn-sm" @click="store.clearRelay()">Cancel</button>
+      </div>
+      <div v-else-if="store.relayPlan" class="mt-mapcard" role="status"><RelayResult /></div>
       <div v-if="store.progress" class="mt-mapcard flex items-center gap-3" role="status">
         <span class="mt-spinner" aria-hidden="true"></span>
         <span class="flex-1">{{ progressLabel() }}</span>
@@ -114,10 +120,11 @@
       <p v-if="store.showNodes" class="mt-hint">LoRa APRS iGates (blue) and digipeaters (purple) heard in the last 7 days, where they say they are. Tap one to test a link from your site.</p>
       <Section title="Site (iGate or digipeater)" :default-open="true"><Transmitter /></Section>
       <Section title="Tracker and radio" :default-open="true"><Receiver /></Section>
+      <Section title="Point-to-point link" :reveal="!!store.linkAnalysis"><PointToPoint /></Section>
+      <Section title="Find repeater spots" :reveal="store.relayState !== 'idle'"><RelayFinder /></Section>
+      <Section title="Display"><Display /></Section>
       <Section title="Environment"><Environment /></Section>
       <Section title="Simulation Options"><Simulation /></Section>
-      <Section title="Display" :default-open="true"><Display /></Section>
-      <Section title="Point-to-point link"><PointToPoint /></Section>
 
       <div v-if="store.localSites.length" class="pt-1">
         <div class="mb-2 text-xs font-bold tracking-[0.08em] text-ink-muted uppercase">Simulated sites</div>
@@ -242,6 +249,8 @@ import Environment from './components/Environment.vue';
 import Simulation from './components/Simulation.vue';
 import Display from './components/Display.vue';
 import PointToPoint from './components/PointToPoint.vue';
+import RelayFinder from './components/RelayFinder.vue';
+import RelayResult from './components/RelayResult.vue';
 import AppDrawer from './components/ui/AppDrawer.vue';
 import Section from './components/ui/Section.vue';
 import MapLegend from './components/ui/MapLegend.vue';
@@ -287,6 +296,12 @@ watch(
   () => store.simulationState,
   (state) => {
     if (state === 'completed' && isSmallScreen()) panelOpen.value = false;
+  }
+);
+watch(
+  () => store.relayState,
+  (state) => {
+    if (state === 'running' && isSmallScreen()) panelOpen.value = false;
   }
 );
 

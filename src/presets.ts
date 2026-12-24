@@ -24,6 +24,7 @@ export interface BoardProfile {
 }
 
 export const BOARDS: BoardProfile[] = [
+  { label: 'Not sure (20 dBm, 100 mW, typical)', tx_power: 0.1 },
   { label: 'LILYGO T3 V1.6.1 (20 dBm, 100 mW)', tx_power: 0.1 },
   { label: 'LILYGO T-Deck Plus (22 dBm, 158 mW)', tx_power: 0.158 },
   { label: 'LILYGO T-Beam 1W, 433 MHz version (30 dBm, 1 W)', tx_power: 1.0 },

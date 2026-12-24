@@ -62,6 +62,34 @@ def newest_version(_):
     assert COMMIT[:7] in fetch(SITE + script), "Cloudflare is not serving the newest version yet (did its build fail?)"
 
 
+def repeaters(browser):
+    """After a push: the repeater finder on real terrain, New Brunswick to Asbury Park (two public town centers)."""
+    if not COMMIT:
+        return
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    try:
+        page.goto(SITE + "?lat=40.4862&lon=-74.4518&tx_power=0.1&tx_height=8&tx_gain=7", wait_until="domcontentloaded", timeout=30000)
+        page.wait_for_selector("#map canvas", state="attached", timeout=20000)
+        page.wait_for_timeout(3000)
+        page.get_by_role("dialog").get_by_role("button", name="Close").last.click()
+        page.get_by_role("button", name="Find repeater spots").first.click()
+        page.get_by_role("button", name="Pick the other end on map").click()
+        page.mouse.click(500, 600)
+        for box, value in (("#tgt_lat", "40.2204"), ("#tgt_lon", "-74.0121")):
+            page.locator(box).fill(value)
+            page.locator(box).blur()
+        page.wait_for_timeout(1500)
+        t = time.time()
+        page.get_by_role("button", name="Find repeater spots").last.click()
+        page.wait_for_function("document.querySelector('aside')?.innerText.match(/Next option|No path with|already reach|Shaded ground|who owns the land/)", timeout=280000)
+        print(f"      repeater finder answered after {time.time() - t:.0f} s:", " | ".join(page.locator("aside .rounded-lg.p-3").last.inner_text().split("\n"))[:400])
+        page.wait_for_timeout(3000)
+        page.screenshot(path="live-check.png")
+    finally:
+        ctx.close()
+
+
 def fetch(url, limit=None):
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
         return r.read(limit).decode("utf-8", "replace")
@@ -75,7 +103,7 @@ def place_search(_):
         assert '"features"' in fetch("https://photon.komoot.io/api/?limit=1&q=Denver", 2000), "both place searches are down"
 
 
-STEPS = [("Planner opens and predicts coverage", prediction), ("Newest version is live", newest_version), ("Place search", place_search)]
+STEPS = [("Planner opens and predicts coverage", prediction), ("Newest version is live", newest_version), ("Place search", place_search), ("Repeater finder", repeaters)]
 
 
 def run(steps):
