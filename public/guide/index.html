@@ -27,10 +27,10 @@
 <ul>
   <li><a href="#coverage">See the coverage of a site</a></li>
   <li><a href="#read">Read the map</a></li>
+  <li><a href="#several">See several sites together</a> (new)</li>
   <li><a href="#nodes">See known LoRa nodes and test a link</a></li>
   <li><a href="#repeaters">Find repeater spots between two places</a></li>
   <li><a href="#fromnode">See coverage from a node</a></li>
-  <li><a href="#several">See several sites together</a></li>
   <li><a href="#keep">Keep your sites, or move them to another device</a></li>
   <li><a href="#clear">Clear the map</a></li>
   <li><a href="#share">Compare and share</a></li>
@@ -45,6 +45,16 @@
 </ol>
 <h2 id="read">Read the map</h2>
 <p>Color shows how far the signal is above the radio's sensitivity: yellow is strong, purple is barely there, and no color means no coverage is predicted. Dark gaps are hills blocking the signal.</p>
+<h2 id="several">See several sites together</h2>
+<p><b>New.</b> See where two or more sites reach, and where they overlap.</p>
+<ol>
+  <li>In the search box at the top left, type the first place and press Enter. A pin drops there.</li>
+  <li>Tap <b>Run Simulation</b>. On a phone it is at the bottom right of the map. On a computer it is at the bottom of the settings panel.</li>
+  <li>Do the same for the second place, and the third. Every site stays on the map.</li>
+  <li>Tap the orange <b>Show overlap</b> button at the bottom of the map. It appears once two sites are on the map.</li>
+</ol>
+<p><b>Blue</b>: one site reaches here. <b>Orange</b>: two sites. <b>Pink</b>: three or more. No color: none.</p>
+<p>Tap <b>Show signal</b>, the same button, to go back to signal strength.</p>
 <h2 id="nodes">See known LoRa nodes and test a link</h2>
 <p>Node locations are what each station reports. They may be approximate or hidden on purpose.</p>
 <ol>
@@ -66,18 +76,15 @@
   <li>Open the settings, tap <b>Place on map</b>, then tap the node's dot.</li>
   <li>Tap <b>Run Simulation</b>. This uses your height, power and antenna settings, not that station's.</li>
 </ol>
-<h2 id="several">See several sites together</h2>
-<ol>
-  <li>Run your first site. Then move to the next place (search for it, or use <b>Place on map</b> in the settings) and run that one too. Every site stays on the map.</li>
-  <li>Tap <b>Show overlap</b> at the bottom of the map. Blue is reached by one site, orange by two, pink by three or more. The box beside the button gives the total area and the overlap.</li>
-  <li>Tap <b>Show signal</b> to go back to signal strength. To leave a site out, tap the eye beside it under <b>Simulated sites</b> at the bottom of the settings.</li>
-</ol>
 <h2 id="keep">Keep your sites, or move them to another device</h2>
-<p>Your sites stay in your browser and are on the map when you come back. They are not sent to us. Clearing your browser's site data or using a private window loses them, and some browsers, such as Safari, may clear them if you do not visit for a while.</p>
+<p><b>There is nothing to save.</b> Close the planner, open it again in the same browser, and your sites are still on the map.</p>
+<p>To move them to another device:</p>
 <ol>
-  <li>To back them up or move them, go to <b>Simulated sites</b> at the bottom of the settings and tap <b>Save to file</b>. The file includes each site's exact location.</li>
-  <li>On the other device, tap <b>Open file</b> in the same place. Each site is run again, so it takes a moment.</li>
+  <li>Tap the <b>sliders</b> button at the top right to open the settings, and scroll down to <b>Simulated sites</b>.</li>
+  <li>Tap <b>Save to file</b>. The file goes to your downloads. Send it to the other device.</li>
+  <li>On the other device, go to the same spot, tap <b>Open file</b> and pick the file. The planner runs each site again, so give it a moment.</li>
 </ol>
+<p>The file includes each site's exact location. Your sites are kept in your browser, not sent to us, so clearing the browser's data or using a private window loses them. Some browsers, such as Safari, may also clear them if you do not visit for a while.</p>
 <h2 id="clear">Clear the map</h2>
 <ol>
   <li>To remove coverage, go to <b>Simulated sites</b> at the bottom of the settings and tap the <b>✕</b> beside the site, or <b>Remove all</b>. The eye only hides a site.</li>

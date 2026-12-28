@@ -59,11 +59,11 @@
           <b>Run Simulation</b>. It uses your height, power and antenna settings, not that station's.
         </li>
         <li>
-          <b>See several sites together.</b> Move the pin and run each site. They all stay on the map. Then tap <b>Show overlap</b> at the bottom of the map:
-          blue is reached by one site, orange by two, pink by three or more.
+          <b>See several sites together.</b> Search for a place and run it, then do the same for the next one. They all stay on the map. Then tap the orange
+          <b>Show overlap</b> button at the bottom of the map: blue is reached by one site, orange by two, pink by three or more.
         </li>
         <li>
-          <b>Your sites are kept.</b> They stay in this browser until you remove them. For another device, open <b>Simulated sites</b> at the bottom of the
+          <b>Your sites are kept.</b> There is nothing to save: they are still on the map when you come back in the same browser. For another device, open <b>Simulated sites</b> at the bottom of the
           settings and tap <b>Save to file</b>, then <b>Open file</b> on the other one.
         </li>
         <li>
