@@ -68,11 +68,11 @@ export function cropToRadius(
   };
 }
 
-function mercatorY(latDeg: number): number {
+export function mercatorY(latDeg: number): number {
   return Math.log(Math.tan(Math.PI / 4 + (latDeg * Math.PI) / 360));
 }
 
-function latFromMercatorY(y: number): number {
+export function latFromMercatorY(y: number): number {
   return ((2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180) / Math.PI;
 }
 

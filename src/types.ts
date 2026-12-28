@@ -13,6 +13,8 @@ export interface Site {
     stats: CoverageStats;
     /** A caution about this result (edge of plot, no terrain data), or ''. */
     note?: string;
+    /** When it was run (ms), which keeps the list in order. */
+    savedAt?: number;
 }
 export interface SplatParams {
     transmitter: {

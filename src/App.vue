@@ -126,9 +126,9 @@
       <Section title="Environment"><Environment /></Section>
       <Section title="Simulation Options"><Simulation /></Section>
 
-      <div v-if="store.localSites.length" class="pt-1">
+      <div class="pt-1">
         <div class="mb-2 text-xs font-bold tracking-[0.08em] text-ink-muted uppercase">Simulated sites</div>
-        <ul class="space-y-1.5">
+        <ul v-if="store.localSites.length" class="space-y-1.5">
           <li
             v-for="(site, index) in store.localSites"
             :key="site.id"
@@ -168,6 +168,14 @@
             </button>
           </li>
         </ul>
+
+        <p v-if="store.localSites.length" class="mt-hint mt-2">{{ store.sitesKept ? 'They stay in this browser for your next visit.' : 'This browser will not keep them for your next visit. Save a file instead.' }}</p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <button v-if="store.localSites.length" type="button" class="mt-btn mt-btn-sm mt-btn-ghost" @click="store.saveSitesFile()">Save to file</button>
+          <button type="button" class="mt-btn mt-btn-sm mt-btn-ghost" :disabled="store.simulationState === 'running'" @click="fileInput?.click()">Open file</button>
+          <button v-if="store.localSites.length > 1" type="button" class="mt-btn mt-btn-sm mt-btn-ghost" @click="removeAll">Remove all</button>
+          <input ref="fileInput" type="file" accept=".json,application/json" class="hidden" aria-label="Sites file" @change="onSitesFile" />
+        </div>
       </div>
 
       <template #footer>
@@ -322,6 +330,18 @@ const siteColor = (site: Site) => {
   return `rgb(${lut[i]}, ${lut[i + 1]}, ${lut[i + 2]})`;
 };
 
+const removeAll = () => {
+  if (window.confirm(`Remove all ${store.localSites.length} sites from the map?`)) store.removeAllSites();
+};
+
+const fileInput = ref<HTMLInputElement | null>(null);
+const onSitesFile = (e: Event) => {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = ''; // so the same file can be chosen again
+  if (file) void store.openSitesFile(file);
+};
+
 // Compact coverage summary shown under each site name: area + max range.
 const statsLine = (site: Site) => (site.stats ? statsText(site.stats) : '');
 
@@ -334,8 +354,9 @@ const buttonText = () => {
 const progressLabel = () => {
   const p = store.progress;
   if (!p) return '';
-  if (p.phase === 'terrain') return `Downloading terrain (${p.completed}/${p.total} tiles)`;
-  if (p.phase === 'compute') return `Computing coverage (${Math.round(p.fraction * 100)}%)`;
+  const which = store.plotLabel ? `${store.plotLabel}: ` : '';
+  if (p.phase === 'terrain') return `${which}Downloading terrain (${p.completed}/${p.total} tiles)`;
+  if (p.phase === 'compute') return `${which}Computing coverage (${Math.round(p.fraction * 100)}%)`;
   return 'Rendering…';
 };
 </script>

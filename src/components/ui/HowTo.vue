@@ -59,12 +59,20 @@
           <b>Run Simulation</b>. It uses your height, power and antenna settings, not that station's.
         </li>
         <li>
+          <b>See several sites together.</b> Move the pin and run each site. They all stay on the map. Then tap <b>Show overlap</b> at the bottom of the map:
+          blue is reached by one site, orange by two, pink by three or more.
+        </li>
+        <li>
+          <b>Your sites are kept.</b> They stay in this browser until you remove them. For another device, open <b>Simulated sites</b> at the bottom of the
+          settings and tap <b>Save to file</b>, then <b>Open file</b> on the other one.
+        </li>
+        <li>
           <b>Clear the map.</b> To remove coverage, go to <b>Simulated sites</b> at the bottom of the settings and tap the
-          <b>✕</b> beside the site (the eye only hides it). To remove the link line, open <b>Point-to-point link</b> and tap
+          <b>✕</b> beside the site, or <b>Remove all</b> (the eye only hides a site). To remove the link line, open <b>Point-to-point link</b> and tap
           <b>Clear</b>.
         </li>
         <li>
-          <b>Compare and share.</b> Run more sites to compare them. Change a setting and run the same spot again to see the
+          <b>Compare and share.</b> Change a setting and run the same spot again to see the
           difference. Tap a site's pin for its numbers. <b>Share</b> copies a link that opens your coverage (it includes the site's exact location), and the download button saves the map as an image.
         </li>
       </ol>

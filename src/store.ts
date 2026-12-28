@@ -12,7 +12,10 @@ import { NODES_URL, drawNodes, nodeAt, parseNodes, popupElement, removeNodes, ty
 import { clearRelays, drawRelays } from './map/relay.ts';
 import { coverageImage, cropToRadius } from './map/overlay.ts';
 import { coverageContours } from './map/contours.ts';
-import { canShareFiles, exportGeoJSON, exportKml, exportPngWorldFile, postCoverageToBridge, shareGeoJSON } from './map/export.ts';
+import { canShareFiles, download, exportGeoJSON, exportKml, exportPngWorldFile, postCoverageToBridge, shareGeoJSON } from './map/export.ts';
+import { combineCoverage, combinedImage, combinedStats, groupTouching, sumStats, type CombinedCoverage, type CombinedStats } from './combined.ts';
+import { parseSitesFile, sitesFileText } from './sitesFile.ts';
+import { dropSites, keepSite, keptSites } from './siteStore.ts';
 import type { WasmCoverageEngine } from './engine/WasmCoverageEngine.ts';
 import type { CoverageProgress } from './engine/CoverageEngine.ts';
 import { LORA_APRS_FREQ_MHZ, LORA_APRS_SENSITIVITY_DBM } from './presets.ts';
@@ -59,6 +62,10 @@ let measureEscHandler: ((e: KeyboardEvent) => void) | undefined;
 let measureA: { lat: number; lon: number } | null = null;
 const MEASURE_SRC = 'mt-measure';
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+// Overlap view: the combined grid is rebuilt only when the visible sites change.
+const COMBINED_ID = 'coverage-combined';
+let combinedCache: { key: string; grids: CombinedCoverage[]; stats: CombinedStats } | undefined;
+let combinedLayers: string[] = [];
 /** The site name the planner filled in itself; it may replace it until the
  * user types their own. */
 let autoName = 'Site 1';
@@ -143,6 +150,12 @@ function buildSitePopup(site: Site): HTMLElement {
     })
   );
   return el;
+}
+
+/** Everything that decides a site's coverage; its name and colors do not. */
+function settingsKey(p: SplatParams): string {
+  const numbers = (o: object) => Object.entries(o).filter(([k]) => k !== 'name').map(([k, v]) => `${k}=${v}`).sort();
+  return [p.transmitter, p.receiver, p.environment, p.simulation].flatMap(numbers).join();
 }
 
 /** SPLAT!'s ERP-to-EIRP offset (a half-wave dipole's gain over isotropic). */
@@ -257,6 +270,14 @@ const useStore = defineStore('store', {
       placingMode: false,
       /** Live, global render style for every coverage overlay. */
       overlayStyle: 'heatmap' as 'heatmap' | 'contours',
+      /** Overlap view: show how many sites reach each spot, not each site's own colors. */
+      combinedView: false,
+      /** What the overlap view found, while it is on the map. */
+      combinedInfo: null as (CombinedStats & { sites: number }) | null,
+      /** False once the browser refuses to keep the sites for the next visit. */
+      sitesKept: true,
+      /** Which site is running, while a sites file is being opened. */
+      plotLabel: '' as string,
       /** Known LoRa nodes layer. */
       showNodes: false,
       nodesLoading: false,
@@ -945,7 +966,13 @@ const useStore = defineStore('store', {
         siteMarkers.get(removed.id)?.remove();
         siteMarkers.delete(removed.id);
         if (map) this.removeOverlay(removed.id);
+        void dropSites([removed.id]);
+        if (this.combinedView) this.syncOverlays();
       }
+    },
+    removeAllSites() {
+      while (this.localSites.length) this.removeSite(this.localSites.length - 1);
+      this.lastResult = null;
     },
     /** Show/hide one site's overlay + marker (#61). */
     toggleSiteVisibility(index: number) {
@@ -955,6 +982,7 @@ const useStore = defineStore('store', {
       const el = siteMarkers.get(site.id)?.getElement();
       if (el) el.style.display = site.visible ? '' : 'none';
       this.syncOverlays();
+      void this.keep(site);
     },
     /** Remove every layer/source for one site's overlay (either style). */
     removeOverlay(siteId: string) {
@@ -964,6 +992,20 @@ const useStore = defineStore('store', {
         if (map.getLayer(layerId)) map.removeLayer(layerId);
       }
       if (map.getSource(id)) map.removeSource(id);
+    },
+    /** Remove the overlap picture from the map. */
+    removeCombined() {
+      if (!map) return;
+      for (const id of combinedLayers) {
+        if (map.getLayer(id)) map.removeLayer(id);
+        if (map.getSource(id)) map.removeSource(id);
+      }
+      combinedLayers = [];
+    },
+    /** Turn the overlap view on or off. */
+    setCombinedView(on: boolean) {
+      this.combinedView = on;
+      this.syncOverlays();
     },
     /** Switch all overlays between the raster heatmap and vector contours. */
     setOverlayStyle(style: 'heatmap' | 'contours') {
@@ -991,6 +1033,32 @@ const useStore = defineStore('store', {
         map.once('idle', () => this.syncOverlays());
         return;
       }
+      this.removeCombined();
+      const shown = this.localSites.filter((s) => s.visible !== false);
+      if (this.combinedView && shown.length >= 2) {
+        // One picture for all visible sites: how many reach each spot.
+        for (const site of this.localSites) this.removeOverlay(site.id);
+        const key = shown.map((s) => `${s.id}@${s.params.receiver.rx_sensitivity}`).join('|');
+        if (combinedCache?.key !== key) {
+          const inputs = shown.map((s) => ({ result: s.result, thresholdDbm: Number(s.params.receiver.rx_sensitivity) }));
+          const grids = groupTouching(inputs)
+            .map((group) => combineCoverage(group))
+            .filter((g): g is CombinedCoverage => g !== null);
+          combinedCache = { key, grids, stats: sumStats(grids.map(combinedStats)) };
+        }
+        const { grids, stats } = combinedCache;
+        const transparency = shown[shown.length - 1].params.display.overlay_transparency;
+        grids.forEach((grid, i) => {
+          const id = `${COMBINED_ID}-${i}`;
+          const image = combinedImage(grid, transparency);
+          combinedLayers.push(id);
+          map!.addSource(id, { type: 'image', url: image.url, coordinates: image.coordinates });
+          map!.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 1, 'raster-resampling': 'nearest' } });
+        });
+        this.combinedInfo = { ...stats, sites: shown.length };
+        return;
+      }
+      this.combinedInfo = null;
       this.localSites.forEach((site: Site) => {
         const id = `coverage-${site.id}`;
         this.removeOverlay(site.id);
@@ -1140,10 +1208,11 @@ const useStore = defineStore('store', {
         this.syncOverlays();
         // App hand-off (#cfg/?run=1): compute coverage once the map is ready, so
         // the resulting overlay and site marker have somewhere to attach.
-        if (this.autoRun) {
+        void this.restoreSites().finally(() => {
+          if (!this.autoRun) return;
           this.autoRun = false;
           void this.runSimulation();
-        }
+        });
       });
 
       // Tap a contour band to read its signal level (vector-only). Querying
@@ -1256,6 +1325,109 @@ const useStore = defineStore('store', {
     cancelSimulation() {
       abortController?.abort();
     },
+
+    /* ---- Sites that stay for the next visit, and the sites file ---- */
+    async keep(site: Site) {
+      this.sitesKept = await keepSite(site);
+    },
+    addSiteMarker(site: Site) {
+      if (!map) return;
+      const { tx_lat, tx_lon } = site.params.transmitter;
+      const popup = new maplibregl.Popup({ closeButton: true, offset: 46 }).setDOMContent(buildSitePopup(site));
+      const element = sitePinElement();
+      const marker = new maplibregl.Marker({ element, anchor: 'bottom' }).setLngLat([tx_lon, tx_lat]).setPopup(popup).addTo(map);
+      if (!site.visible) element.style.display = 'none';
+      siteMarkers.set(site.id, marker);
+    },
+    /** Put the sites from the last visit back on the map. */
+    async restoreSites() {
+      const kept = (await keptSites()).filter((k) => !this.localSites.some((s) => s.id === k.id));
+      if (!kept.length) return;
+      for (const site of kept) {
+        Object.assign(site.params.display, this.splatParams.display); // one color scale for all
+        this.addSiteMarker(site);
+      }
+      this.localSites.unshift(...kept);
+      // The pin of the last run became that site's own pin.
+      const t = this.splatParams.transmitter;
+      if (kept.some((s) => s.visible && s.params.transmitter.tx_lat === t.tx_lat && s.params.transmitter.tx_lon === t.tx_lon))
+        this.clearDraftMarker();
+      // That site has its name; the next place picked gets its own.
+      if (kept.some((s) => s.params.transmitter.name === t.name)) autoName = t.name;
+      this.syncOverlays();
+      if (!this.autoRun) this.fitAllSites();
+    },
+    /** Copy a site's settings into the form, in place (panels hold references to it). */
+    setParams(p: SplatParams) {
+      for (const k of Object.keys(p) as (keyof SplatParams)[]) Object.assign(this.splatParams[k], p[k]);
+    },
+    saveSitesFile() {
+      const text = sitesFileText(this.localSites.map((s) => s.params));
+      download('loraaprs-sites.json', new Blob([text], { type: 'application/json' }));
+      this.showNotice('Saved to your downloads. The file includes the exact location of each site.');
+    },
+    async openSitesFile(file: File) {
+      const defaults = { ...defaultParams(), display: cloneObject(this.splatParams.display) };
+      const parsed = parseSitesFile(file.size < 1_000_000 ? await file.text() : '', defaults);
+      if ('error' in parsed) this.showNotice(parsed.error);
+      else await this.plotSites(parsed.sites, parsed.skipped);
+    },
+    /** Run each site in turn, then frame them all. Sites already on the
+     * map with the same settings are not plotted twice. */
+    async plotSites(list: SplatParams[], skipped: number) {
+      if (this.simulationState === 'running' || this.plotLabel) {
+        this.showNotice('A simulation is running. Wait for it to finish, then try again.');
+        return;
+      }
+      const todo = list.filter((p) => !this.localSites.some((s) => settingsKey(s.params) === settingsKey(p)));
+      const already = list.length - todo.length;
+      if (!todo.length) {
+        this.showNotice(list.length === 1 ? 'That site is already on the map.' : 'Those sites are already on the map.');
+        return;
+      }
+      // The form is the person's own work in progress: put it back afterwards.
+      // With nothing in it yet, it stays on the last site opened.
+      const keep = this.siteChosen ? cloneObject(this.splatParams) : null;
+      const hadDraft = this.hasDraft;
+      this.siteChosen = true;
+      let done = 0;
+      try {
+        for (const p of todo) {
+          this.plotLabel = `Site ${done + 1} of ${todo.length}`;
+          this.setParams(p);
+          await this.runSimulation();
+          if (this.simulationState !== 'completed') break;
+          done++;
+        }
+      } finally {
+        this.plotLabel = '';
+        if (keep) this.setParams(keep);
+        else autoName = this.splatParams.transmitter.name;
+        if (keep && hadDraft) this.setDraftMarker(Number(keep.transmitter.tx_lat), Number(keep.transmitter.tx_lon));
+      }
+      this.fitAllSites();
+      const bits = [`Opened ${done} of ${todo.length} site${todo.length === 1 ? '' : 's'}.`];
+      if (already) bits.push(`${already} already on the map.`);
+      if (skipped) bits.push(`${skipped} in the file could not be used.`);
+      this.lastResult = null;
+      this.showNotice(bits.join(' '), 9000);
+    },
+    /** Frame every site that is showing. */
+    fitAllSites() {
+      if (!map) return;
+      const shown = this.localSites.filter((s) => s.visible !== false);
+      if (!shown.length) return;
+      const wide = window.matchMedia('(min-width: 1024px)').matches;
+      const bounds = new maplibregl.LngLatBounds();
+      for (const s of shown) {
+        bounds.extend([s.result.bounds.west, s.result.bounds.south]);
+        bounds.extend([s.result.bounds.east, s.result.bounds.north]);
+      }
+      map.fitBounds(bounds, {
+        padding: wide ? { top: 80, bottom: 40, left: 70, right: 420 } : { top: 125, bottom: 300, left: 20, right: 20 },
+        duration: 900,
+      });
+    },
     async runSimulation() {
       if (this.simulationState === 'running') {
         return;
@@ -1294,6 +1466,9 @@ const useStore = defineStore('store', {
 
         const cropped = cropToRadius(result, request.lat, request.lon, request.radius);
         const siteParams = cloneObject(this.splatParams);
+        // The very same run again (a shared link reopened, say) replaces the old one.
+        const again = this.localSites.findIndex((s) => settingsKey(s.params) === settingsKey(siteParams));
+        if (again >= 0) this.removeSite(again);
         siteParams.transmitter.name = uniqueName(
           siteParams.transmitter.name,
           this.localSites.map((s) => s.params.transmitter.name)
@@ -1305,7 +1480,7 @@ const useStore = defineStore('store', {
           request.lon,
           siteParams.receiver.rx_sensitivity
         );
-        const site: Site = { params: siteParams, id, result: cropped, visible: true, stats };
+        const site: Site = { params: siteParams, id, result: cropped, visible: true, stats, savedAt: Date.now() };
         const note = statsNote(stats, request.radius / 1000, result.stats.pagesWithData);
         site.note = note;
         // Same spot, new settings: hide the earlier plot so the two are not
@@ -1320,6 +1495,7 @@ const useStore = defineStore('store', {
           s.visible = false;
           const el = siteMarkers.get(s.id)?.getElement();
           if (el) el.style.display = 'none';
+          void this.keep(s);
         }
         this.localSites.push(site);
         if (earlier.length)
@@ -1328,15 +1504,8 @@ const useStore = defineStore('store', {
         // The draft pin becomes a persistent, labeled site marker.
         this.cancelPlaceOnMap();
         this.clearDraftMarker();
-        if (map) {
-          const popup = new maplibregl.Popup({ closeButton: true, offset: 46 })
-            .setDOMContent(buildSitePopup(site));
-          const marker = new maplibregl.Marker({ element: sitePinElement(), anchor: 'bottom' })
-            .setLngLat([request.lon, request.lat])
-            .setPopup(popup)
-            .addTo(map);
-          siteMarkers.set(id, marker);
-        }
+        this.addSiteMarker(site);
+        void this.keep(site);
 
         this.syncOverlays();
         this.simulationState = 'completed';

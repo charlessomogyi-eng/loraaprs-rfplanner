@@ -19,7 +19,7 @@ function slug(name: string): string {
   return (name || 'site').replace(/[^a-z0-9._-]+/gi, '_').replace(/^_+|_+$/g, '') || 'site';
 }
 
-function download(filename: string, blob: Blob): void {
+export function download(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
